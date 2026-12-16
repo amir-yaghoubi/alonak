@@ -10,3 +10,9 @@ export function detectPage(pathname: string): PageKind {
   if (LIST.test(pathname)) return { kind: 'list' };
   return { kind: 'other' };
 }
+
+/** Same page kind and, for Detail pages, the same Listing: no need to remount. */
+export function samePage(a: PageKind, b: PageKind): boolean {
+  if (a.kind !== b.kind) return false;
+  return a.kind !== 'detail' || (b.kind === 'detail' && a.token === b.token);
+}

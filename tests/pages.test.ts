@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectPage } from '@/src/divar/pages';
+import { detectPage, samePage } from '@/src/divar/pages';
 
 describe('detectPage (spec §4.1)', () => {
   it.each([
@@ -15,5 +15,18 @@ describe('detectPage (spec §4.1)', () => {
     ['/v/only-one-segment', { kind: 'other' }],
   ])('%s', (pathname, expected) => {
     expect(detectPage(pathname)).toEqual(expected);
+  });
+});
+
+describe('samePage', () => {
+  it('List pages stay mounted across filter / query changes', () => {
+    expect(samePage(detectPage('/s/tehran/rent-apartment'), detectPage('/s/tehran/rent-apartment/abshar'))).toBe(true);
+  });
+  it('another Listing is a new Detail page', () => {
+    expect(samePage(detectPage('/v/a/tok1'), detectPage('/v/a/tok1/'))).toBe(true);
+    expect(samePage(detectPage('/v/a/tok1'), detectPage('/v/b/tok2'))).toBe(false);
+  });
+  it('kinds differ', () => {
+    expect(samePage(detectPage('/v/a/tok1'), detectPage('/s/tehran/rent-apartment'))).toBe(false);
   });
 });

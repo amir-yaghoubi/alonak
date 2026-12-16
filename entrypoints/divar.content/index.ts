@@ -4,7 +4,7 @@ import { findDetailAnchor, placeDetailPanel } from '@/src/divar/anchors';
 import { shadowUiAnchor, trackAnchor } from '@/src/divar/anchorTracker';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createBandTracker, scrollParent, trackBands, type BandHandle } from '@/src/divar/listCards';
-import { detectPage } from '@/src/divar/pages';
+import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
 import { fetchFailed, sendMessage } from '@/src/messages';
 import { costSettingsItem } from '@/src/settings/storage';
 import DetailPanel from '@/src/ui/DetailPanel.svelte';
@@ -20,14 +20,17 @@ export default defineContentScript({
   async main(ctx) {
     void ensureCardFont();
     let stop: (() => void) | null = null;
+    let current: PageKind | null = null;
     let generation = 0;
 
     // Page kind is re-detected on every SPA navigation (spec §4.1).
-    const route = async () => {
+    const route = async (pathname: string) => {
+      const page = detectPage(pathname);
+      if (current && samePage(current, page)) return; // e.g. only the query changed
+      current = page;
       const mine = ++generation;
       stop?.();
       stop = null;
-      const page = detectPage(location.pathname);
       let cleanup: () => void;
       if (page.kind === 'detail') cleanup = await mountDetailPanel(ctx, page.token);
       else if (page.kind === 'list') cleanup = mountListBands(ctx);
@@ -36,8 +39,10 @@ export default defineContentScript({
       else cleanup();
     };
 
-    ctx.addEventListener(window, 'wxt:locationchange', () => void route());
-    await route();
+    // WXT fires this from the Navigation API's `navigate` event, before `location`
+    // changes: route on the event's URL, never on `location`.
+    ctx.addEventListener(window, 'wxt:locationchange', (e) => void route(e.newUrl.pathname));
+    await route(location.pathname);
   },
 });
 

@@ -8,8 +8,11 @@ export default defineBackground(() => {
   void fetchPauseItem.setValue(null);
   const fetcher = createDetailFetcher({
     cache: createDetailCache(),
-    // Cards in every tab watch this to show the Rate-limited state.
-    onPauseChange: (until) => void fetchPauseItem.setValue(until),
+    onPauseChange: (until) => {
+      // Cards in every tab watch this to show the Rate-limited state.
+      void fetchPauseItem.setValue(until);
+      keepAliveWhilePaused(until !== null);
+    },
   });
 
   browser.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
@@ -29,3 +32,18 @@ export default defineBackground(() => {
     void browser.runtime.openOptionsPage();
   });
 });
+
+let keepAlive: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * A 429 pause (up to 5 min) has no events in it, and Chrome stops an idle worker
+ * after 30 s, which would drop the queued requests. Extension API calls reset
+ * the idle timer, so ping one while paused.
+ */
+function keepAliveWhilePaused(paused: boolean): void {
+  if (paused && !keepAlive) keepAlive = setInterval(() => void browser.runtime.getPlatformInfo(), 20_000);
+  if (!paused && keepAlive) {
+    clearInterval(keepAlive);
+    keepAlive = null;
+  }
+}
