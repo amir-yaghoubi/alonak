@@ -68,7 +68,7 @@ function parsePriceText(text: string): PriceValue | null {
 }
 
 /** A RENT_SLIDER number: ASCII digits, proto3 omits 0. undefined = absent, null = unparseable. */
-function sliderValue(v: unknown): PriceValue | undefined | null {
+function rentSliderNumber(v: unknown): PriceValue | undefined | null {
   if (v === undefined) return undefined;
   if (typeof v !== 'string' || !/^-?\d+$/.test(v)) return null;
   const n = Number(v);
@@ -77,28 +77,29 @@ function sliderValue(v: unknown): PriceValue | undefined | null {
   return sentinel ? { kind: 'sentinel', sentinel } : null;
 }
 
-interface SliderPrices {
+/** The prices a RENT_SLIDER carries: the advertised split and the other Conversion range end. */
+interface ConversionPrices {
   deposit: PriceValue;
   rent: PriceValue;
-  /** The other end of the Conversion range; null without usable slider data. */
+  /** The other end of the Conversion range; null when RENT_SLIDER has no usable one. */
   other: Split | null;
 }
 
 /** `RENT_SLIDER.data`: `credit`/`rent` `.value` (advertised) and `.transformed_value` (other end). */
-function parseRentSlider(data: Record<string, unknown> | undefined): SliderPrices | null {
+function parseRentSlider(data: Record<string, unknown> | undefined): ConversionPrices | null {
   const credit = isObject(data?.credit) ? data.credit : {};
   const rent = isObject(data?.rent) ? data.rent : {};
   const zero: PriceValue = { kind: 'number', value: 0 };
 
-  const dv = sliderValue(credit.value);
-  const rv = sliderValue(rent.value);
+  const dv = rentSliderNumber(credit.value);
+  const rv = rentSliderNumber(rent.value);
   if (dv === null || rv === null || (dv === undefined && rv === undefined)) return null;
   const deposit = dv ?? zero;
   const rentValue = rv ?? zero;
 
   let other: Split | null = null;
-  const dt = sliderValue(credit.transformed_value);
-  const rt = sliderValue(rent.transformed_value);
+  const dt = rentSliderNumber(credit.transformed_value);
+  const rt = rentSliderNumber(rent.transformed_value);
   if (dt !== null && rt !== null && (dt !== undefined || rt !== undefined)) {
     const d = dt ?? zero;
     const r = rt ?? zero;
@@ -141,7 +142,7 @@ export function parseListing(json: unknown): ParseResult {
   const infoItems = new Map<string, string | null>();
   const features = new Map<string, boolean>();
   let convertible = false;
-  let slider: SliderPrices | null = null;
+  let conversion: ConversionPrices | null = null;
 
   for (const w of listData) {
     const data = w.data ?? {};
@@ -170,7 +171,7 @@ export function parseListing(json: unknown): ParseResult {
         break;
       case 'RENT_SLIDER':
         convertible = true;
-        slider ??= parseRentSlider(w.data);
+        conversion ??= parseRentSlider(w.data);
         break;
     }
   }
@@ -180,14 +181,14 @@ export function parseListing(json: unknown): ParseResult {
   let deposit: PriceValue;
   let rent: PriceValue;
   let range: { lowEnd: Split; highEnd: Split } | null = null;
-  if (slider) {
-    ({ deposit, rent } = slider);
-    if (slider.other && deposit.kind === 'number' && rent.kind === 'number') {
+  if (conversion) {
+    ({ deposit, rent } = conversion);
+    if (conversion.other && deposit.kind === 'number' && rent.kind === 'number') {
       const advertised = { deposit: deposit.value, rent: rent.value };
       range =
-        slider.other.deposit < advertised.deposit
-          ? { lowEnd: slider.other, highEnd: advertised }
-          : { lowEnd: advertised, highEnd: slider.other };
+        conversion.other.deposit < advertised.deposit
+          ? { lowEnd: conversion.other, highEnd: advertised }
+          : { lowEnd: advertised, highEnd: conversion.other };
     }
   } else {
     const depositText = rows.get(T.deposit) ?? null;

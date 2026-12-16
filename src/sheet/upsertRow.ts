@@ -16,7 +16,7 @@ export interface CostFigures {
   commission: number | null;
   depositErosion: number | null;
   realMonthlyPerM2: number | null;
-  /** The cheapest Conversion range end's Real monthly cost; null without slider data. */
+  /** The cheapest Conversion range end's Real monthly cost; null without a Conversion range. */
   cheapestEndMonthly: number | null;
 }
 

@@ -20,7 +20,7 @@ export interface PriceInputs {
   convertible: boolean;
   /**
    * Conversion range ends from RENT_SLIDER, ordered by Deposit; one of them is the
-   * advertised split. null without slider data or when a price sentinel is present.
+   * advertised split. null without a Conversion range in RENT_SLIDER or when a price sentinel is present.
    */
   lowEnd: Split | null;
   highEnd: Split | null;
