@@ -12,7 +12,8 @@
     "typecheck": "wxt prepare && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "fixtures:capture": "tsx scripts/fixtures-capture.ts",
-    "postinstall": "wxt prepare && simple-git-hooks"
+    "postinstall": "wxt prepare && simple-git-hooks",
+    "build:script": "tsx scripts/build-script.ts"
   },
   "simple-git-hooks": {
     "pre-commit": "if [ -d node_modules ]; then pnpm typecheck && pnpm test; else echo \"pre-commit: no node_modules here, skipping typecheck and tests\"; fi"
@@ -22,6 +23,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^22.20.8",
     "@wxt-dev/module-svelte": "^2.0.5",
+    "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "simple-git-hooks": "^2.14.0",
     "svelte": "^5.61.1",
