@@ -15,6 +15,7 @@ import {
   type RecomputeFigures,
   type SheetMeta,
 } from '@/src/shared/sheetSchema';
+import type { ReadItem, StorageItem, Watchable } from '@/src/shared/storageItem';
 import type { SheetClient, SheetConnection } from './client';
 import type { SavedState } from './savedState';
 import { costFigures } from './upsertRow';
@@ -48,18 +49,13 @@ export function recomputeArgs(state: SavedState, settings: CostSettings): Recomp
 
 export type RecomputeOutcome = 'synced' | 'no-sheet' | 'failed';
 
-interface Item<T> {
-  getValue(): Promise<T>;
-  setValue(value: T): Promise<void>;
-}
-
 export interface RecomputeDeps {
   /** Pass the writer's `observe(client)` so a success also drains the outbox. */
   client: SheetClient;
-  connectionItem: { getValue(): Promise<SheetConnection | null> };
-  settingsItem: { getValue(): Promise<CostSettings> };
-  savedStateItem: { getValue(): Promise<SavedState> };
-  failureItem: Item<RecomputeFailure | null>;
+  connectionItem: ReadItem<SheetConnection | null>;
+  settingsItem: ReadItem<CostSettings>;
+  savedStateItem: ReadItem<SavedState>;
+  failureItem: StorageItem<RecomputeFailure | null>;
   now(): Date;
   delayMs?: number;
 }
@@ -144,7 +140,7 @@ export function watchCostSettings(
 
 /** Keep the orange badge input in step with `recomputeFailure`. Returns a stop function. */
 export function watchRecomputeFailure(
-  item: { getValue(): Promise<RecomputeFailure | null>; watch(cb: (v: RecomputeFailure | null) => void): () => void },
+  item: Watchable<RecomputeFailure | null>,
   setFailed: (on: boolean) => void,
 ): () => void {
   void item.getValue().then((v) => setFailed(v !== null));

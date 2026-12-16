@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { toPersianDigits } from '@/src/format/persian';
   import type { SheetConnection } from '@/src/sheet/client';
+  import type { ReadItem } from '@/src/shared/storageItem';
   import {
     SETUP_GUIDE_URL,
     statusLine,
@@ -12,7 +13,7 @@
 
   interface Props {
     /** The `sheetConnection` storage item (or a fake). */
-    connectionItem: { getValue(): Promise<SheetConnection | null> };
+    connectionItem: ReadItem<SheetConnection | null>;
     /** `تست اتصال`: ping, store on success, reload savedState (service worker). */
     connect: (connection: SheetConnection) => Promise<ConnectOutcome>;
     /** Ping the stored connection (service worker). */

@@ -1,13 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Watchable } from '@/src/shared/storageItem';
   import type { RecomputeFailure, RecomputeOutcome } from '@/src/sheet/recompute';
 
   interface Props {
     /** The `recomputeFailure` storage item (or a fake). */
-    failureItem: {
-      getValue(): Promise<RecomputeFailure | null>;
-      watch(cb: (value: RecomputeFailure | null) => void): () => void;
-    };
+    failureItem: Watchable<RecomputeFailure | null>;
     /** `تلاش دوباره`: run `recomputeAll` now, in the service worker. */
     retry: () => Promise<RecomputeOutcome>;
   }

@@ -3,6 +3,7 @@
  * empty a `chrome.alarms` alarm fires every 5 minutes and drains it, and the
  * "outbox non-empty" input of the orange badge is on.
  */
+import type { Watchable } from '@/src/shared/storageItem';
 import type { Outbox } from './outbox';
 
 export const OUTBOX_ALARM = 'alonak-outbox-retry';
@@ -17,7 +18,7 @@ export interface AlarmsApi {
 }
 
 export interface OutboxRetryDeps {
-  outboxItem: { getValue(): Promise<Outbox>; watch(cb: (value: Outbox) => void): () => void };
+  outboxItem: Watchable<Outbox>;
   alarms: AlarmsApi;
   drain(): Promise<void>;
   /** The badge's "outbox non-empty" input (spec §9 orange). */

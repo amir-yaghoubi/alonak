@@ -10,11 +10,7 @@ import { savedView, type Outbox, type WriteRequest } from '@/src/sheet/outbox';
 import { priceChangeFor, type PriceChange } from '@/src/sheet/priceChange';
 import { EMPTY_SAVED_STATE, type SavedState } from '@/src/sheet/savedState';
 import type { WriteOutcome } from '@/src/sheet/writer';
-
-export interface Watchable<T> {
-  getValue(): Promise<T>;
-  watch(cb: (value: T) => void): () => void;
-}
+import type { Watchable } from '@/src/shared/storageItem';
 
 /** Where a card's Save and Note come from: the two storage items and the write message. */
 export interface SaveSources {

@@ -6,6 +6,7 @@
  */
 import type { CostSettings } from '@/src/cost/model';
 import type { RowSummary } from '@/src/shared/sheetSchema';
+import type { ReadItem, StorageItem } from '@/src/shared/storageItem';
 import { isRetryable, type SheetClient, type SheetConnection, type SheetError, type SheetResult } from './client';
 import { coalesce, pendingEntries, type Outbox, type OutboxEntry, type WriteRequest } from './outbox';
 import { savedStateFromList, type SavedState } from './savedState';
@@ -25,18 +26,13 @@ export type WriteOutcome =
 /** How old `savedState` may get before a Divar tab refreshes it with `list` (spec §8.5). */
 export const SAVED_STATE_MAX_AGE_MS = 5 * 60_000;
 
-interface Item<T> {
-  getValue(): Promise<T>;
-  setValue(value: T): Promise<void>;
-}
-
 export interface WriterDeps {
   client: SheetClient;
-  connectionItem: { getValue(): Promise<SheetConnection | null> };
+  connectionItem: ReadItem<SheetConnection | null>;
   /** Cost settings, read when each write is sent. */
-  settingsItem: { getValue(): Promise<CostSettings> };
-  savedStateItem: Item<SavedState>;
-  outboxItem: Item<Outbox>;
+  settingsItem: ReadItem<CostSettings>;
+  savedStateItem: StorageItem<SavedState>;
+  outboxItem: StorageItem<Outbox>;
   now(): Date;
   newId?(): string;
   /**

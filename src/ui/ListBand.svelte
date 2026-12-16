@@ -1,15 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Watchable } from '@/src/shared/storageItem';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { priceChangeView } from '@/src/sheet/priceChange';
   import { bandFigures } from './bandView';
   import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
-
-  interface Watchable<T> {
-    getValue(): Promise<T>;
-    watch(cb: (value: T) => void): () => void;
-  }
 
   interface Props {
     token: string;

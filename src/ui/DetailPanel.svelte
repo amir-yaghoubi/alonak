@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Watchable } from '@/src/shared/storageItem';
   import { readable, type Readable } from 'svelte/store';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
@@ -8,17 +9,12 @@
   import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
   import PriceChangeBlock from './PriceChangeBlock.svelte';
 
-  interface SettingsSource {
-    getValue(): Promise<StoredCostSettings>;
-    watch(cb: (value: StoredCostSettings) => void): () => void;
-  }
-
   interface Props {
     token: string;
     /** Fetch the Listing through the service worker. */
     load: (token: string) => Promise<DetailFetchResult>;
     /** The `costSettings` storage item (or a fake). */
-    settings: SettingsSource;
+    settings: Watchable<StoredCostSettings>;
     /** Saved state, outbox and the write message (spec §8.5). */
     saves: SaveSources;
     onOpenSettings: () => void;

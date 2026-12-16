@@ -5,6 +5,7 @@
  */
 import { toPersianDigits } from '@/src/format/persian';
 import { SCHEMA_VERSION, type SheetMeta } from '@/src/shared/sheetSchema';
+import type { StorageItem } from '@/src/shared/storageItem';
 import type { SheetClient, SheetConnection, SheetError } from './client';
 import { EMPTY_SAVED_STATE, savedStateFromList, type SavedState } from './savedState';
 
@@ -89,15 +90,10 @@ export function statusLine(status: ConnectionStatus): StatusLine {
   }
 }
 
-interface Item<T> {
-  getValue(): Promise<T>;
-  setValue(value: T): Promise<void>;
-}
-
 export interface ConnectDeps {
   client: SheetClient;
-  connectionItem: Item<SheetConnection | null>;
-  savedStateItem: Item<SavedState>;
+  connectionItem: StorageItem<SheetConnection | null>;
+  savedStateItem: StorageItem<SavedState>;
   now(): Date;
   /**
    * After `list` reloaded `savedState`: the stale-sheet check (spec §7.3), given
