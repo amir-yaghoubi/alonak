@@ -88,6 +88,28 @@
           {/each}
         </dl>
       </div>
+
+      {#if figures.convertible}
+        <div class="al-sec">
+          <h3>تبدیل ودیعه و اجاره</h3>
+          <table class="al-tbl">
+            <thead>
+              <tr><th></th><th>ودیعه</th><th>اجاره</th><th>هزینهٔ ماهانه</th></tr>
+            </thead>
+            <tbody>
+              {#each figures.convertible.rows as r (r.label)}
+                <tr class:al-best={r.cheapest}>
+                  <th scope="row">{r.label}{#if r.cheapest}&nbsp;★{/if}</th>
+                  <td>{r.deposit}</td>
+                  <td>{r.rent}</td>
+                  <td>{r.monthly}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <div class="al-sub">ارقام به میلیون تومان · {figures.convertible.breakEven}</div>
+        </div>
+      {/if}
     {/if}
 
     {#if footer && !loading}
@@ -173,6 +195,30 @@
   .al-break dd {
     margin: 0;
     font-weight: 600;
+  }
+  .al-tbl {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .al-tbl th,
+  .al-tbl td {
+    padding: 4px 6px;
+    text-align: start;
+  }
+  .al-tbl thead th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--al-sub);
+  }
+  .al-tbl tbody th {
+    font-weight: 600;
+  }
+  .al-tbl tr.al-best th,
+  .al-tbl tr.al-best td {
+    background: var(--al-soft);
+    font-weight: 700;
   }
   .al-foot {
     flex-direction: row;

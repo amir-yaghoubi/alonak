@@ -1,5 +1,6 @@
 import { parsePersianNumber } from '@/src/format/persian';
 import { normalizeTitle } from './normalize';
+import type { Split } from '@/src/cost/model';
 import type {
   Floor,
   OptionalField,
@@ -33,6 +34,9 @@ const SENTINEL_TEXT: Record<string, SentinelKind> = {
   [normalizeTitle('نامشخص')]: 'unspecified',
 };
 
+/** The same sentinels as numbers: −1 / −2 / −3. */
+const SENTINEL_NUMBER: Record<number, SentinelKind> = { [-1]: 'negotiable', [-2]: 'swap', [-3]: 'unspecified' };
+
 interface Widget {
   widget_type?: unknown;
   data?: Record<string, unknown>;
@@ -58,10 +62,50 @@ function parsePriceText(text: string): PriceValue | null {
   if (sentinel) return { kind: 'sentinel', sentinel };
   const n = parsePersianNumber(text);
   if (n === null) return null;
-  if (n === -1) return { kind: 'sentinel', sentinel: 'negotiable' };
-  if (n === -2) return { kind: 'sentinel', sentinel: 'swap' };
-  if (n === -3) return { kind: 'sentinel', sentinel: 'unspecified' };
-  return n >= 0 ? { kind: 'number', value: n } : null;
+  if (n >= 0) return { kind: 'number', value: n };
+  const numeric = SENTINEL_NUMBER[n];
+  return numeric ? { kind: 'sentinel', sentinel: numeric } : null;
+}
+
+/** A RENT_SLIDER number: ASCII digits, proto3 omits 0. undefined = absent, null = unparseable. */
+function sliderValue(v: unknown): PriceValue | undefined | null {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'string' || !/^-?\d+$/.test(v)) return null;
+  const n = Number(v);
+  if (n >= 0) return { kind: 'number', value: n };
+  const sentinel = SENTINEL_NUMBER[n];
+  return sentinel ? { kind: 'sentinel', sentinel } : null;
+}
+
+interface SliderPrices {
+  deposit: PriceValue;
+  rent: PriceValue;
+  /** The other end of the Conversion range; null without usable slider data. */
+  other: Split | null;
+}
+
+/** `RENT_SLIDER.data`: `credit`/`rent` `.value` (advertised) and `.transformed_value` (other end). */
+function parseRentSlider(data: Record<string, unknown> | undefined): SliderPrices | null {
+  const credit = isObject(data?.credit) ? data.credit : {};
+  const rent = isObject(data?.rent) ? data.rent : {};
+  const zero: PriceValue = { kind: 'number', value: 0 };
+
+  const dv = sliderValue(credit.value);
+  const rv = sliderValue(rent.value);
+  if (dv === null || rv === null || (dv === undefined && rv === undefined)) return null;
+  const deposit = dv ?? zero;
+  const rentValue = rv ?? zero;
+
+  let other: Split | null = null;
+  const dt = sliderValue(credit.transformed_value);
+  const rt = sliderValue(rent.transformed_value);
+  if (dt !== null && rt !== null && (dt !== undefined || rt !== undefined)) {
+    const d = dt ?? zero;
+    const r = rt ?? zero;
+    if (d.kind === 'number' && r.kind === 'number') other = { deposit: d.value, rent: r.value };
+  }
+  if (deposit.kind !== 'number' || rentValue.kind !== 'number' || other?.deposit === deposit.value) other = null;
+  return { deposit, rent: rentValue, other };
 }
 
 function optionalField(text: string | null): OptionalField | null {
@@ -97,6 +141,7 @@ export function parseListing(json: unknown): ParseResult {
   const infoItems = new Map<string, string | null>();
   const features = new Map<string, boolean>();
   let convertible = false;
+  let slider: SliderPrices | null = null;
 
   for (const w of listData) {
     const data = w.data ?? {};
@@ -125,20 +170,37 @@ export function parseListing(json: unknown): ParseResult {
         break;
       case 'RENT_SLIDER':
         convertible = true;
+        slider ??= parseRentSlider(w.data);
         break;
     }
   }
   if (rows.get(T.convertibleRow) === T.notConvertible) convertible = false;
 
-  // Tier 1: price inputs (non-convertible advertised split; RENT_SLIDER is slice 02).
-  const depositText = rows.get(T.deposit) ?? null;
-  const rentText = rows.get(T.rent) ?? null;
-  if (depositText === null || rentText === null) {
-    return { status: 'broken', reason: 'no price rows' };
+  // Tier 1: price inputs: the RENT_SLIDER (Convertible), else the price rows.
+  let deposit: PriceValue;
+  let rent: PriceValue;
+  let range: { lowEnd: Split; highEnd: Split } | null = null;
+  if (slider) {
+    ({ deposit, rent } = slider);
+    if (slider.other && deposit.kind === 'number' && rent.kind === 'number') {
+      const advertised = { deposit: deposit.value, rent: rent.value };
+      range =
+        slider.other.deposit < advertised.deposit
+          ? { lowEnd: slider.other, highEnd: advertised }
+          : { lowEnd: advertised, highEnd: slider.other };
+    }
+  } else {
+    const depositText = rows.get(T.deposit) ?? null;
+    const rentText = rows.get(T.rent) ?? null;
+    if (depositText === null || rentText === null) {
+      return { status: 'broken', reason: 'no price rows' };
+    }
+    const d = parsePriceText(depositText);
+    const r = parsePriceText(rentText);
+    if (!d || !r) return { status: 'broken', reason: 'price rows did not parse' };
+    deposit = d;
+    rent = r;
   }
-  const deposit = parsePriceText(depositText);
-  const rent = parsePriceText(rentText);
-  if (!deposit || !rent) return { status: 'broken', reason: 'price rows did not parse' };
   let sentinel: PriceSentinel | null = null;
   if (deposit.kind === 'sentinel') sentinel = { field: 'deposit', kind: deposit.sentinel };
   else if (rent.kind === 'sentinel') sentinel = { field: 'rent', kind: rent.sentinel };
@@ -165,8 +227,8 @@ export function parseListing(json: unknown): ParseResult {
       rent: rent.kind === 'number' ? rent.value : null,
       sentinel,
       convertible,
-      lowEnd: null,
-      highEnd: null,
+      lowEnd: range?.lowEnd ?? null,
+      highEnd: range?.highEnd ?? null,
     },
   };
   return { status: 'listing', listing };

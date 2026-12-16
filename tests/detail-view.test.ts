@@ -30,6 +30,7 @@ describe('detailFigures', () => {
         { label: 'کمیسیون', value: '۱۶٫۲ میلیون' },
         { label: 'فرسایش ودیعه', value: '۳۵۸٫۲ میلیون' },
       ],
+      convertible: null,
     });
   });
 
@@ -50,6 +51,58 @@ describe('detailFigures', () => {
       COST_SETTINGS_FALLBACK,
     );
     expect(f).toEqual({ kind: 'sentinel', reason: 'اجاره توافقی' });
+  });
+});
+
+describe('detailFigures for Convertible Listings', () => {
+  it('shows the three-point table with ★ on the low-Deposit end and the break-even line (waiwEzLy, 3%)', () => {
+    const f = detailFigures(listing('convertible-slider'), COST_SETTINGS_FALLBACK);
+    if (f.kind !== 'figures') throw new Error(f.kind);
+    // The headline is the advertised split.
+    expect(f.headline).toBe('۳۵٫۶ میلیون');
+    expect(f.convertible).toEqual({
+      rows: [
+        { label: 'آگهی', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۵٫۶', cheapest: false },
+        { label: 'کم‌ودیعه', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۵٫۶', cheapest: true },
+        { label: 'پرودیعه', deposit: '۵۰۰٫۰', rent: '۲۲٫۰', monthly: '۳۷٫۷', cheapest: false },
+      ],
+      breakEven: 'این مالک: ۳٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪',
+    });
+  });
+
+  it('marks the high-Deposit end when the Conversion rate beats break-even', () => {
+    const l = listing('convertible-slider');
+    const f = detailFigures(
+      {
+        ...l,
+        price: {
+          ...l.price,
+          lowEnd: { deposit: 400_000_000, rent: 25_000_000 },
+          highEnd: { deposit: 500_000_000, rent: 17_000_000 },
+        },
+      },
+      COST_SETTINGS_FALLBACK,
+    );
+    if (f.kind !== 'figures' || !f.convertible) throw new Error('no table');
+    expect(f.convertible.rows.map((r) => r.cheapest)).toEqual([false, false, true]);
+    expect(f.convertible.breakEven).toBe('این مالک: ۸٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪');
+  });
+
+  it('a Convertible Listing without slider data shows only the advertised split', () => {
+    const f = detailFigures(listing('convertible-no-slider-edited'), COST_SETTINGS_FALLBACK);
+    expect(f.kind === 'figures' && f.convertible).toBeNull();
+    expect(f.kind === 'figures' && f.headline).toBe('۳۵٫۶ میلیون');
+  });
+
+  it.each([
+    ['sentinel-deposit-negotiable', 'ودیعه توافقی'],
+    ['sentinel-rent-swap-edited', 'اجاره معاوضه'],
+    ['sentinel-rent-unspecified-edited', 'اجاره نامشخص'],
+    ['sentinel-slider-negotiable-edited', 'ودیعه توافقی'],
+    ['sentinel-slider-swap-edited', 'اجاره معاوضه'],
+    ['sentinel-slider-unspecified-edited', 'ودیعه نامشخص'],
+  ])('%s shows — and %s', (name, reason) => {
+    expect(detailFigures(listing(name), COST_SETTINGS_FALLBACK)).toEqual({ kind: 'sentinel', reason });
   });
 });
 

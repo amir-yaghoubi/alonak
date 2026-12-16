@@ -1,0 +1,174 @@
+{
+  "sections": [
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {
+          "widget_type": "LEGEND_TITLE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.LegendTitleRowData",
+            "title": "مجیدیه‌جنوبی/امامیان/۵۵متر/فول‌امکانات/تکواحدی",
+            "high_level_heading": true,
+            "padding": "NO_PADDING"
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {
+          "widget_type": "GROUP_INFO_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.GroupInfoRow",
+            "items": [
+              {
+                "title": "متراژ",
+                "value": "۵۵"
+              },
+              {
+                "title": "ساخت",
+                "value": "۱۳۹۵"
+              },
+              {
+                "title": "اتاق",
+                "value": "۱"
+              }
+            ],
+            "has_divider": true
+          }
+        },
+        {
+          "widget_type": "UNEXPANDABLE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.UnexpandableRowData",
+            "title": "تصویر‌ها برای همین ملک است؟",
+            "value": "خیر",
+            "has_divider": true
+          }
+        },
+        {
+          "widget_type": "FEATURE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.FeatureRowData",
+            "title": "ودیعه و اجارهٔ این ملک قابل تبدیل است.",
+            "icon": {
+              "image_url_dark": "https://s100.divarcdn.com/static/imgs/widget-icons/dark/icon_secondary/v1/exchange.png",
+              "image_url_light": "https://s100.divarcdn.com/static/imgs/widget-icons/light/icon_secondary/v1/exchange.png",
+              "icon_name": "EXCHANGE",
+              "icon_color": "ICON_SECONDARY"
+            }
+          }
+        },
+        {
+          "widget_type": "RENT_SLIDER",
+          "data": {
+            "@type": "type.googleapis.com/widgets.RentSliderData",
+            "credit": {
+              "value": "400000000",
+              "transformed_value": "500000000"
+            },
+            "rent": {
+              "value": "25000000",
+              "transformed_value": "22000000"
+            },
+            "label": "برای تبدیل بکشید",
+            "has_divider": true
+          },
+          "action_log": {
+            "server_side_info": {
+              "info": {
+                "@type": "type.googleapis.com/action_log.RentSliderInfo",
+                "post_token": "waiwEzLy",
+                "credit": {
+                  "value": "400000000",
+                  "transformed_value": "500000000"
+                },
+                "rent": {
+                  "value": "25000000",
+                  "transformed_value": "22000000"
+                }
+              },
+              "item_type": {
+                "type": "RENT_SLIDER"
+              }
+            },
+            "enabled": true
+          }
+        },
+        {
+          "widget_type": "UNEXPANDABLE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.UnexpandableRowData",
+            "title": "طبقه",
+            "value": "۱",
+            "has_divider": true
+          }
+        },
+        {
+          "widget_type": "SECTION_TITLE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.SectionTitleRowData",
+            "title": "ویژگی‌ها و امکانات",
+            "title_color": "TEXT_PRIMARY",
+            "padding": "ALT"
+          }
+        },
+        {
+          "widget_type": "GROUP_FEATURE_ROW",
+          "data": {
+            "@type": "type.googleapis.com/widgets.GroupFeatureRow",
+            "items": [
+              {
+                "title": "آسانسور",
+                "icon": {
+                  "image_url_dark": "https://s100.divarcdn.com/static/imgs/widget-icons/dark/icon_secondary/v1/elevator.png",
+                  "image_url_light": "https://s100.divarcdn.com/static/imgs/widget-icons/light/icon_secondary/v1/elevator.png",
+                  "icon_name": "ELEVATOR",
+                  "icon_color": "ICON_SECONDARY"
+                },
+                "available": true
+              },
+              {
+                "title": "پارکینگ",
+                "icon": {
+                  "image_url_dark": "https://s100.divarcdn.com/static/imgs/widget-icons/dark/icon_secondary/v1/parking.png",
+                  "image_url_light": "https://s100.divarcdn.com/static/imgs/widget-icons/light/icon_secondary/v1/parking.png",
+                  "icon_name": "PARKING",
+                  "icon_color": "ICON_SECONDARY"
+                },
+                "available": true
+              },
+              {
+                "title": "انباری",
+                "icon": {
+                  "image_url_dark": "https://s100.divarcdn.com/static/imgs/widget-icons/dark/icon_secondary/v1/cabinet.png",
+                  "image_url_light": "https://s100.divarcdn.com/static/imgs/widget-icons/light/icon_secondary/v1/cabinet.png",
+                  "icon_name": "CABINET",
+                  "icon_color": "ICON_SECONDARY"
+                },
+                "available": true
+              }
+            ],
+            "has_divider": true
+          }
+        }
+      ]
+    }
+  ],
+  "seo": {
+    "web_info": {
+      "title": "مجیدیه‌جنوبی_امامیان_۵۵متر_فول‌امکانات_تکواحدی",
+      "district_persian": "مجیدیه",
+      "city_persian": "تهران",
+      "category_slug_persian": "اجارهٔ آپارتمان"
+    }
+  },
+  "city": {
+    "city_id": "1",
+    "name": "تهران",
+    "parent_id": "904",
+    "second_slug": "tehran"
+  },
+  "category": "apartment-rent"
+}

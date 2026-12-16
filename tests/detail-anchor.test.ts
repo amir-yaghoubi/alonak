@@ -52,3 +52,30 @@ describe('Detail anchor (spec §4.6) on a saved Detail page', () => {
     expect(findDetailAnchor(document)).toBeNull();
   });
 });
+
+describe('Detail anchor on a saved Convertible Detail page (waiwEzLy)', () => {
+  beforeEach(() => loadPage('convertible-detail-page'));
+
+  it('finds the RENT_SLIDER block when there are no price rows', () => {
+    const anchor = findDetailAnchor(document);
+    expect(anchor).not.toBeNull();
+    expect(anchor!.querySelector('.kt-range-slider')).not.toBeNull();
+  });
+
+  it('places the panel under the slider block, before the floor row and the description', () => {
+    const host = document.createElement('alonak-detail');
+    placeDetailPanel(findDetailAnchor(document)!, host);
+    const slider = document.querySelector('.kt-range-slider')!;
+    expect(slider.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const floor = [...document.querySelectorAll('.kt-unexpandable-row')].find((r) => titleOf(r) === 'طبقه')!;
+    expect(host.compareDocumentPosition(floor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const description = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'توضیحات')!;
+    expect(host.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('uses the slider’s parent when Divar renames the convert-slider wrapper', () => {
+    const block = document.querySelector('.convert-slider')!;
+    block.className = 'convert-slider-x1y2z';
+    expect(findDetailAnchor(document)).toBe(block);
+  });
+});
