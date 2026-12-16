@@ -175,6 +175,44 @@ describe('Code.gs build', () => {
     });
   });
 
+  it('recomputeAll writes the cost cells and a hidden _meta tab that ping then reads', () => {
+    const g = fakeGas({ tabs: { Sheet1: [] }, props: { ALONAK_SECRET: 's', ALONAK_SHEET_ID: 'SHEET-ID' } });
+    const ctx = load(g);
+    const base = { secret: 's', schemaVersion: SCHEMA_VERSION };
+    post(ctx, { ...base, action: 'ping' });
+    const head = g.tabs.Sheet1![0]!;
+    const row: Cell[] = head.map(() => '');
+    row[head.indexOf(HEADERS.token)] = 'tok1';
+    row[head.indexOf(HEADERS.area)] = 50;
+    g.tabs.Sheet1!.push(row);
+    const costSettings = {
+      leaseTermMonths: 12,
+      dollarRateNow: 1,
+      dollarRate6m: 2,
+      dollarRate12m: 3,
+      depositCommissionRate: 0.005,
+      rentCommissionRate: 0.25,
+      vatRate: 0.1,
+    };
+    const figures = {
+      realMonthly: 1000,
+      realTotal: 12000,
+      realRent: 900,
+      commission: 50,
+      depositErosion: 40,
+      cheapestEndMonthly: null,
+    };
+    expect(post(ctx, { ...base, action: 'recomputeAll', costSettings, rows: [{ token: 'tok1', figures }] })).toEqual({
+      ok: true,
+      data: { updated: 1 },
+    });
+    expect(g.tabs.Sheet1![1]![head.indexOf(HEADERS.realMonthly)]).toBe(1000);
+    expect(g.tabs.Sheet1![1]![head.indexOf(HEADERS.realMonthlyPerM2)]).toBe(20);
+    expect(g.hidden.has('_meta')).toBe(true);
+    expect(post(ctx, { ...base, action: 'ping' })).toMatchObject({ ok: true, data: { meta: { costSettings } } });
+    expect(g.lockHeld()).toBe(0);
+  });
+
   it('re-running setup keeps the secret unless asked for a new one', () => {
     const g = fakeGas({ tabs: { Sheet1: [] }, props: { ALONAK_SECRET: 'old' }, alerts: ['NO', 'OK', 'YES', 'OK'] });
     const ctx = load(g);
