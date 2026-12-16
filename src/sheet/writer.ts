@@ -5,7 +5,7 @@
  * one at a time, so a `list` refresh never overwrites a newer `upsert` response.
  */
 import type { CostSettings } from '@/src/cost/model';
-import type { RowSummary } from '@/src/shared/sheetSchema';
+import type { RowSummary, SheetMeta } from '@/src/shared/sheetSchema';
 import type { ReadItem, StorageItem } from '@/src/shared/storageItem';
 import { isRetryable, type SheetClient, type SheetConnection, type SheetError, type SheetResult } from './client';
 import { coalesce, pendingEntries, type Outbox, type OutboxEntry, type WriteRequest } from './outbox';
@@ -40,6 +40,11 @@ export interface WriterDeps {
    * client from `observe()`, e.g. to retry a failed `recomputeAll`.
    */
   onSuccess?(): void;
+  /**
+   * The stale-sheet check (spec §7.3) owed by a connect whose `list` failed; run
+   * after the next `list` fills `savedState`. Its failure is ignored.
+   */
+  afterConnect?(meta: SheetMeta | null): Promise<void>;
 }
 
 export interface SheetWriter {
@@ -50,6 +55,8 @@ export interface SheetWriter {
   refreshIfStale(maxAgeMs?: number): Promise<void>;
   /** Wrap a client so its successes also trigger a drain (e.g. `connectSheet`'s ping). */
   observe(client: SheetClient): SheetClient;
+  /** Run `fn` as one step in line with the writer's own sheet calls (e.g. connecting a sheet). */
+  exclusive<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 let idCounter = 0;
@@ -155,18 +162,21 @@ export function createSheetWriter(deps: WriterDeps): SheetWriter {
     });
   }
 
-  function refreshIfStale(maxAgeMs = SAVED_STATE_MAX_AGE_MS): Promise<void> {
-    return serial(async () => {
+  async function refreshIfStale(maxAgeMs = SAVED_STATE_MAX_AGE_MS): Promise<void> {
+    const owed = await serial(async () => {
       const connection = await deps.connectionItem.getValue();
-      if (!connection) return;
-      const { fetchedAt } = await deps.savedStateItem.getValue();
+      if (!connection) return null;
+      const { fetchedAt, staleCheck } = await deps.savedStateItem.getValue();
       const now = deps.now();
-      if (fetchedAt && now.getTime() - Date.parse(fetchedAt) < maxAgeMs) return;
+      if (fetchedAt && now.getTime() - Date.parse(fetchedAt) < maxAgeMs) return null;
       const res = await deps.client.call(connection, 'list', {});
-      if (!res.ok) return;
+      if (!res.ok) return null;
       await deps.savedStateItem.setValue(savedStateFromList(res.data.rows, now));
       void succeeded();
+      return staleCheck ?? null;
     });
+    // Outside the serial chain: recompute's own calls must not wait behind it.
+    if (owed) await deps.afterConnect?.(owed.meta).catch(() => undefined);
   }
 
   function observe(client: SheetClient): SheetClient {
@@ -179,5 +189,5 @@ export function createSheetWriter(deps: WriterDeps): SheetWriter {
     };
   }
 
-  return { write, drain, refreshIfStale, observe };
+  return { write, drain, refreshIfStale, observe, exclusive: serial };
 }

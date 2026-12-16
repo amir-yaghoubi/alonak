@@ -53,6 +53,7 @@ function setup() {
     outboxItem,
     now: () => new Date(),
     onSuccess: () => void recompute.retryIfFailed(),
+    afterConnect: (meta) => recompute.recomputeIfStale(meta),
   });
   recompute = createRecomputer({
     client: writer.observe({
@@ -187,6 +188,34 @@ describe('stale-sheet check on connect (spec §7.3)', () => {
   it('runs it when the sheet has no _meta yet', async () => {
     expect(h.store.meta).toBeNull();
     await connect();
+    await flush();
+    expect(recomputeCalls()).toHaveLength(1);
+  });
+
+  it('when list fails on connect, the check runs after the next successful refresh', async () => {
+    const call = h.client.call.bind(h.client);
+    let failList = true;
+    h.client.call = (async (conn, action, args) => {
+      if (action === 'list' && failList) {
+        failList = false;
+        h.fail('network');
+      }
+      return call(conn, action, args);
+    }) as typeof h.client.call;
+
+    const out = await connect();
+    await flush();
+    expect(out.listed).toBeNull();
+    expect(recomputeCalls()).toHaveLength(0);
+
+    await writer.refreshIfStale();
+    await flush();
+    expect(h.requests.map((r) => r.action)).toEqual(['ping', 'list', 'list', 'recomputeAll']);
+    expect(recomputeCalls()[0]!.rows).toHaveLength(2);
+
+    // Owed once: a later refresh does not run it again.
+    await savedStateItem.setValue({ ...(await savedStateItem.getValue()), fetchedAt: null });
+    await writer.refreshIfStale();
     await flush();
     expect(recomputeCalls()).toHaveLength(1);
   });

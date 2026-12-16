@@ -7,13 +7,23 @@ import {
   validateExecUrl,
   type ConnectDeps,
 } from '@/src/sheet/connection';
+import { parseListing } from '@/src/divar/parseListing';
+import { outboxItem } from '@/src/sheet/outbox';
 import { EMPTY_SAVED_STATE, savedStateItem } from '@/src/sheet/savedState';
-import { sheetConnectionItem } from '@/src/settings/storage';
+import { createSheetWriter } from '@/src/sheet/writer';
+import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
+import { loadJson } from './fixtures';
 import { statusLine } from '@/src/ui/sheetText';
 import { HEADERS, SCHEMA_VERSION } from '@/src/shared/sheetSchema';
 import { createSheetHarness, EXEC_URL, type SheetHarness } from './support/sheetHarness';
 
 const NOW = new Date('2026-12-20T10:00:00.000Z');
+
+const listing = (name: string) => {
+  const r = parseListing(loadJson(name));
+  if (r.status !== 'listing') throw new Error(name);
+  return r.listing;
+};
 
 function deps(h: SheetHarness): ConnectDeps {
   return { client: h.client, connectionItem: sheetConnectionItem, savedStateItem, now: () => NOW };
@@ -141,7 +151,46 @@ describe('connectSheet (contract)', () => {
     expect(out.status.kind).toBe('connected');
     expect(out.listed).toBeNull();
     expect(await sheetConnectionItem.getValue()).toEqual(h.connection);
-    expect(await savedStateItem.getValue()).toEqual(EMPTY_SAVED_STATE);
+    // The stale-sheet check is owed to the next successful list (spec §7.3).
+    expect(await savedStateItem.getValue()).toEqual({ ...EMPTY_SAVED_STATE, staleCheck: { meta: null } });
+  });
+});
+
+describe('connectSheet and the writer', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('waits for a write in flight before it resets savedState', async () => {
+    const old = createSheetHarness({ main: [[HEADERS.token, HEADERS.note]] });
+    const next = createSheetHarness({ main: [[HEADERS.token, HEADERS.note], ['tokNew', '']] });
+    await sheetConnectionItem.setValue(old.connection);
+    await savedStateItem.setValue({ fetchedAt: NOW.toISOString(), rows: {} });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const writer = createSheetWriter({
+      client: {
+        call: async (conn, action, args) => {
+          if (action === 'upsert') await gate;
+          return old.client.call(conn, action, args);
+        },
+      },
+      connectionItem: sheetConnectionItem,
+      settingsItem: costSettingsItem,
+      savedStateItem,
+      outboxItem,
+      now: () => NOW,
+    });
+
+    const write = writer.write({ kind: 'save', token: 'tokOld', listing: listing('fixed-split') });
+    const connect = connectSheet(next.connection, { ...deps(next), exclusive: writer.exclusive });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(next.requests).toHaveLength(0); // ping waits for the write
+
+    release();
+    await write;
+    const out = await connect;
+    expect(out.listed).toBe(1);
+    // The old sheet's row never lands in the new sheet's cache.
+    expect(Object.keys((await savedStateItem.getValue()).rows)).toEqual(['tokNew']);
   });
 });
 

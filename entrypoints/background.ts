@@ -50,6 +50,8 @@ export default defineBackground(() => {
     now: () => new Date(),
     // A failed recomputeAll is retried once after the next successful sheet call (spec §7.5).
     onSuccess: () => void recompute.retryIfFailed(),
+    // The stale-sheet check a connect left owed when its list failed (spec §7.3).
+    afterConnect: (meta) => recompute.recomputeIfStale(meta),
   });
   const observed = writer.observe(client);
   // Recompute the sheet's cost columns after a Cost settings save (spec §7.5).
@@ -71,6 +73,8 @@ export default defineBackground(() => {
     now: () => new Date(),
     // The stale-sheet check (spec §7.3).
     afterConnect: (meta) => recompute.recomputeIfStale(meta),
+    // In line with saves, so a write in flight cannot land across the reset.
+    exclusive: (fn) => writer.exclusive(fn),
   };
   watchOutboxRetry({
     outboxItem,

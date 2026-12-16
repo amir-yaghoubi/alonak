@@ -62,9 +62,15 @@ export interface ConnectDeps {
   now(): Date;
   /**
    * After `list` reloaded `savedState`: the stale-sheet check (spec §7.3), given
-   * `ping`'s `_meta` snapshot. Its failure never fails the connection.
+   * `ping`'s `_meta` snapshot. Its failure never fails the connection. When `list`
+   * fails, the check is left in `savedState` for the writer's next refresh.
    */
   afterConnect?(meta: SheetMeta | null): Promise<void>;
+  /**
+   * Runs the ping, store and `list` as one step among the writer's sheet calls
+   * (`writer.exclusive`), so a write in flight cannot land across the reset.
+   */
+  exclusive?<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 export interface ConnectOutcome {
@@ -78,19 +84,25 @@ export interface ConnectOutcome {
  * and reload it with `list`, then run the stale-sheet check. Switching sheets migrates nothing.
  */
 export async function connectSheet(connection: SheetConnection, deps: ConnectDeps): Promise<ConnectOutcome> {
-  const ping = await deps.client.call(connection, 'ping', {});
-  if (!ping.ok) return { status: statusFromError(ping.error), listed: null };
+  const exclusive = deps.exclusive ?? (<T>(fn: () => Promise<T>) => fn());
+  const step = await exclusive(async () => {
+    const ping = await deps.client.call(connection, 'ping', {});
+    if (!ping.ok) return { status: statusFromError(ping.error), listed: null, meta: null };
+    const { meta } = ping.data;
 
-  await deps.connectionItem.setValue(connection);
-  await deps.savedStateItem.setValue(EMPTY_SAVED_STATE);
-  const status: ConnectionStatus = { kind: 'connected', schemaVersion: ping.data.schemaVersion, title: ping.data.title };
+    await deps.connectionItem.setValue(connection);
+    // Until a `list` fills it, the cache owes the stale-sheet check.
+    await deps.savedStateItem.setValue({ ...EMPTY_SAVED_STATE, staleCheck: { meta } });
+    const status: ConnectionStatus = { kind: 'connected', schemaVersion: ping.data.schemaVersion, title: ping.data.title };
 
-  const list = await deps.client.call(connection, 'list', {});
-  if (!list.ok) return { status, listed: null };
-  await deps.savedStateItem.setValue(savedStateFromList(list.data.rows, deps.now()));
+    const list = await deps.client.call(connection, 'list', {});
+    if (!list.ok) return { status, listed: null, meta: null };
+    await deps.savedStateItem.setValue(savedStateFromList(list.data.rows, deps.now()));
+    return { status, listed: list.data.rows.length, meta };
+  });
   // Recompute needs the rows, so the stale-sheet check runs after `list`.
-  await deps.afterConnect?.(ping.data.meta).catch(() => undefined);
-  return { status, listed: list.data.rows.length };
+  if (step.listed !== null) await deps.afterConnect?.(step.meta).catch(() => undefined);
+  return { status: step.status, listed: step.listed };
 }
 
 /** The settings page's status on open: ping the stored connection, if any; stores nothing. */
