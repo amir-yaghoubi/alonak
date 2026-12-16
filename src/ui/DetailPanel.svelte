@@ -5,6 +5,7 @@
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { assumptions, detailFigures } from './detailView';
   import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
+  import PriceChangeBlock from './PriceChangeBlock.svelte';
 
   interface SettingsSource {
     getValue(): Promise<StoredCostSettings>;
@@ -61,6 +62,9 @@
   const mode = $derived<SaveMode>(
     listing && cost ? 'full' : result !== 'loading' && (result.status === 'gone' || result.status === 'broken') ? 'unsave-only' : 'off',
   );
+
+  /** Spec §8.6: flagged only for a parsed Listing that is saved. */
+  const changed = $derived(listing && cost ? save.priceChange(listing.price) : null);
 
   function openSettings(e: MouseEvent) {
     e.preventDefault();
@@ -134,6 +138,10 @@
           <div class="al-sub">ارقام به میلیون تومان · {figures.convertible.breakEven}</div>
         </div>
       {/if}
+    {/if}
+
+    {#if changed && cost && !loading}
+      <PriceChangeBlock change={changed} settings={cost} onRefresh={() => save.refresh(listing)} />
     {/if}
 
     {#if !loading && (mode !== 'off' || save.view.saved)}

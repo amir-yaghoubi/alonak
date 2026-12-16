@@ -4,9 +4,10 @@
  * shows writes optimistically with a syncing dot, and reverts on a non-retryable
  * error or with no sheet connected.
  */
-import type { ParsedListing } from '@/src/divar/types';
+import type { ParsedListing, PriceInputs } from '@/src/divar/types';
 import type { SheetError } from '@/src/sheet/client';
 import { savedView, type Outbox, type WriteRequest } from '@/src/sheet/outbox';
+import { priceChangeFor, type PriceChange } from '@/src/sheet/priceChange';
 import { EMPTY_SAVED_STATE, type SavedState } from '@/src/sheet/savedState';
 import type { WriteOutcome } from '@/src/sheet/writer';
 
@@ -105,6 +106,22 @@ export class SaveControl {
       const note = this.#state.rows[this.token]?.note ?? '';
       void this.run({ kind: 'save', token: this.token, listing }, { saved: true, note });
     }
+  }
+
+  /**
+   * The Price change for the card's current price inputs (spec §8.6); null while a
+   * write is in flight, and for a card without current data (pass null for Gone,
+   * Broken, loading and failed cards).
+   */
+  priceChange(current: PriceInputs | null): PriceChange | null {
+    if (this.#optimistic) return null;
+    return priceChangeFor(this.token, current, this.#state, this.#outbox);
+  }
+
+  /** `به‌روزرسانی در شیت` / the List chip: an ordinary save at the current data (spec §8.6). */
+  refresh(listing: ParsedListing | null) {
+    if (!listing || this.#optimistic) return;
+    void this.run({ kind: 'save', token: this.token, listing }, { saved: true, note: this.view.note });
   }
 
   openEditor() {
