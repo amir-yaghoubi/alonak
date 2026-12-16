@@ -1,0 +1,452 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Ticket: .scratch/alonak-v1/issues/07-info-card-prototype.md
+  Question: how should the Info card look and behave (Persian RTL, compact List variant,
+  full Detail variant, save toggle and Note entry point)?
+  Plan: three structurally different variants (A band / B badge+popover / C side column),
+  each with a List page and a Detail page form, on a neutral mock of the host pages.
+  Switch with the bottom bar or ?variant=A|B|C&page=list|detail&listing=N, arrow keys cycle.
+  Figures are computed live with the Real cost model (ticket 04) at default Cost settings.
+  State (saved / Notes) is in memory only.
+-->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Info card prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --host-bg: #f5f5f5; --host-card: #fff; --host-line: #e5e5e5; --host-text: #222; --host-muted: #777;
+    --host-accent: #a62626;
+    --al: #0f766e; --al-soft: #e6f4f2; --al-ink: #134e4a; --al-line: #b7ddd8; --al-warn: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Vazirmatn, Tahoma, sans-serif; background: var(--host-bg); color: var(--host-text); font-size: 14px; }
+  button { font: inherit; cursor: pointer; }
+  .host-top { background: #fff; border-bottom: 1px solid var(--host-line); padding: 12px 16px; display: flex; gap: 12px; align-items: center; }
+  .host-top .logo { width: 32px; height: 32px; border-radius: 8px; background: #ddd; }
+  .host-top .search { flex: 1; max-width: 420px; height: 36px; border-radius: 8px; background: #f0f0f0; color: #999; display: flex; align-items: center; padding: 0 12px; }
+  .host-note { font-size: 12px; color: var(--host-muted); padding: 8px 16px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+  /* host list grid (neutral mock of a two-column list) */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .grid.c-mode { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
+  .hcard { background: var(--host-card); border: 1px solid var(--host-line); border-radius: 8px; padding: 12px; display: flex; gap: 12px; position: relative; }
+  .hcard .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .hcard .title { font-weight: 700; font-size: 15px; color: var(--host-text); text-decoration: none; }
+  .hcard .title:hover { text-decoration: underline; }
+  .hcard .desc { color: var(--host-muted); font-size: 13px; }
+  .hcard .thumb { width: 120px; height: 120px; border-radius: 6px; background: linear-gradient(135deg,#d9d9d9,#bdbdbd); flex: none; position: relative; }
+  .hwrap { display: flex; flex-direction: column; }
+
+  /* shared Alonak bits */
+  .al { font-family: Vazirmatn, Tahoma, sans-serif; color: var(--al-ink); }
+  .al-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--al); letter-spacing: 0; }
+  .al-mark::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--al); }
+  .al-head { font-weight: 800; font-size: 18px; color: var(--al-ink); }
+  .al-sub { font-size: 12px; color: #4b6b67; }
+  .al-hint { display: inline-block; font-size: 12px; font-weight: 600; color: var(--al-warn); background: #fff4e5; border-radius: 4px; padding: 1px 6px; }
+  .al-fields { font-size: 12px; color: #334; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .al-fields .no { color: #b91c1c; } .al-fields .yes { color: #15803d; }
+  .al-icon { background: none; border: 1px solid var(--al-line); border-radius: 6px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--al); padding: 0; }
+  .al-icon.on { background: var(--al); color: #fff; border-color: var(--al); }
+  .al-icon svg { width: 16px; height: 16px; }
+  .al-dash { font-weight: 800; font-size: 18px; color: #888; }
+  .al-reason { font-size: 12px; color: #888; }
+  .skel { height: 14px; border-radius: 4px; background: linear-gradient(90deg,#e6efee,#f4f8f7,#e6efee); background-size: 200% 100%; animation: sk 1.2s infinite linear; }
+  @keyframes sk { to { background-position: -200% 0; } }
+  .al-fail { font-size: 12px; color: #888; display: flex; gap: 8px; align-items: center; }
+  .al-fail button { border: none; background: none; color: var(--al); text-decoration: underline; padding: 0; font-size: 12px; }
+  .note-ico { font-size: 12px; color: var(--al); }
+  textarea.al-note { width: 100%; min-height: 70px; font: inherit; font-size: 13px; border: 1px solid var(--al-line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  .al-btn { border: 1px solid var(--al); background: var(--al); color: #fff; border-radius: 6px; padding: 4px 12px; font-size: 13px; }
+  .al-btn.ghost { background: none; color: var(--al); }
+  table.al-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.al-tbl th, table.al-tbl td { padding: 5px 4px; text-align: right; border-bottom: 1px solid #e3eeec; }
+  table.al-tbl th { color: #4b6b67; font-weight: 500; }
+  table.al-tbl tr.best td { background: var(--al-soft); font-weight: 700; }
+  .al-break { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+  .al-break .v { font-weight: 600; }
+  .al-foot { font-size: 11px; color: #4b6b67; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+  .al-foot a { color: var(--al); }
+
+  /* Variant A: band inside host card, below it */
+  .a-band { border-top: 1px dashed var(--al-line); margin-top: 10px; padding-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .a-band .row1 { grid-column: 1; grid-row: 2; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .a-band .al-fields { grid-column: 1; grid-row: 3; }
+  .a-band .acts { grid-row: 2 / span 2; grid-column: 2; display: flex; flex-direction: row; gap: 6px; align-items: center; }
+  .a-band .notebox { grid-row: 4; }
+  .a-band .notebox { grid-column: 1 / -1; }
+
+  /* Variant B: badge on thumbnail + popover */
+  .b-badge { position: absolute; bottom: 6px; right: 6px; left: 6px; background: rgba(15,118,110,.94); color: #fff; border: none; border-radius: 6px; padding: 4px 6px; text-align: center; font-weight: 800; font-size: 13px; line-height: 1.3; }
+  .b-badge small { display: block; font-weight: 500; font-size: 10px; opacity: .9; }
+  .b-badge.hint::after { content: "↓"; position: absolute; top: -8px; left: -6px; background: var(--al-warn); color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px; }
+  .b-badge.muted { background: rgba(80,80,80,.85); }
+  .b-saved { position: absolute; top: 6px; left: 6px; background: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--al); box-shadow: 0 1px 3px rgba(0,0,0,.2); border: none; padding: 0; }
+  .b-saved svg { width: 14px; height: 14px; }
+  .b-pop { position: absolute; z-index: 20; top: 100%; left: 8px; width: 300px; background: #fff; border: 1px solid var(--al-line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-top: -4px; }
+  .b-pop .acts { display: flex; gap: 8px; align-items: center; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: #fff; border-radius: 12px; padding: 16px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+
+  /* Variant C: side ledger column next to host card */
+  .c-pair { display: grid; grid-template-columns: 1fr 140px; gap: 0; }
+  .c-pair .hcard { border-left: none; border-radius: 0 8px 8px 0; }
+  .c-col { background: var(--al-soft); border: 1px solid var(--al-line); border-radius: 8px 0 0 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .c-col .al-head { font-size: 17px; line-height: 1.2; }
+  .c-col ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; color: #334; }
+  .c-col .acts { margin-top: auto; display: flex; gap: 6px; }
+  .c-notes { grid-column: 1 / -1; background: var(--al-soft); border: 1px solid var(--al-line); border-top: none; padding: 8px; border-radius: 0 0 8px 8px; }
+
+  /* host detail page */
+  .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .detail .gallery { aspect-ratio: 4/3; border-radius: 8px; background: linear-gradient(135deg,#d9d9d9,#bdbdbd); }
+  .detail .col { display: flex; flex-direction: column; gap: 12px; }
+  .detail h1 { font-size: 20px; margin: 0; }
+  .detail .hrows { background: #fff; border-radius: 8px; border: 1px solid var(--host-line); }
+  .detail .hrow { display: flex; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--host-line); }
+  .detail .hrow:last-child { border: none; }
+  .detail .hrow span:first-child { color: var(--host-muted); }
+  .detail .hgroup { display: grid; grid-template-columns: repeat(3,1fr); text-align: center; padding: 10px; background: #fff; border: 1px solid var(--host-line); border-radius: 8px; }
+  .detail .hgroup b { display: block; }
+  .detail .hdesc { background: #fff; border: 1px solid var(--host-line); border-radius: 8px; padding: 12px; color: #444; line-height: 1.9; }
+  .back { color: var(--host-accent); text-decoration: none; font-size: 13px; }
+
+  .d-panel { background: #fff; border: 2px solid var(--al-line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .d-panel h3 { margin: 0; font-size: 12px; color: #4b6b67; font-weight: 600; }
+  .d-big { font-size: 26px; font-weight: 800; color: var(--al-ink); line-height: 1.2; }
+  .d-sec { border-top: 1px solid #e3eeec; padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .d-acts { display: flex; gap: 8px; align-items: center; }
+  .d-notepreview { font-size: 13px; color: #333; background: #fafafa; border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; }
+
+  /* B detail: summary + accordion */
+  .bd { background: #fff; border: 1px solid var(--al-line); border-radius: 10px; overflow: hidden; }
+  .bd-sum { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--al-soft); }
+  .bd-sum .grow { flex: 1; }
+  .bd details { border-top: 1px solid #e3eeec; }
+  .bd summary { padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--al-ink); }
+  .bd .inner { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* C detail: sticky dock + sheet with tabs */
+  .cd-dock { position: sticky; bottom: 64px; z-index: 30; margin-top: 16px; background: var(--al-ink); color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .cd-dock .grow { flex: 1; }
+  .cd-dock .big { font-weight: 800; font-size: 20px; }
+  .cd-dock .al-icon { border-color: rgba(255,255,255,.4); color: #fff; }
+  .cd-dock .al-icon.on { background: #fff; color: var(--al-ink); }
+  .cd-dock .open { background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .cd-sheet { background: #fff; border: 1px solid var(--al-line); border-radius: 12px 12px 0 0; padding: 12px 14px; margin-top: 8px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid #e3eeec; margin-bottom: 10px; }
+  .tabs button { border: none; background: none; padding: 6px 10px; border-bottom: 2px solid transparent; color: #4b6b67; }
+  .tabs button.on { border-color: var(--al); color: var(--al-ink); font-weight: 700; }
+
+  /* prototype switcher (not part of the design) */
+  .proto-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 100; background: #111; color: #fff; border-radius: 999px; padding: 6px 8px; display: flex; gap: 6px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); font-family: system-ui, sans-serif; font-size: 13px; direction: ltr; }
+  .proto-bar button { background: #333; color: #fff; border: none; border-radius: 999px; padding: 5px 12px; }
+  .proto-bar button.on { background: #fde047; color: #111; }
+  .proto-bar .lbl { padding: 0 8px; min-width: 190px; text-align: center; }
+  .proto-bar .sep { width: 1px; height: 20px; background: #444; }
+
+  @media (max-width: 760px) {
+    .detail { grid-template-columns: 1fr; }
+    .grid.c-mode { grid-template-columns: 1fr; }
+    .proto-bar .lbl { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ---------- Real cost model (ticket 04), default Cost settings ----------
+const S = { T: 12, r0: 293000, r6: 450000, r12: 600000, dc: 0.005, rc: 0.25, vat: 0.10, editedDaysAgo: 3 };
+const rate = m => m <= 6 ? S.r0 * Math.pow(S.r6 / S.r0, m / 6) : S.r6 * Math.pow(S.r12 / S.r6, (m - 6) / 6);
+function cost(D, R) {
+  let realRent = 0;
+  for (let k = 0; k < S.T; k++) realRent += R * S.r0 / rate(k);
+  const commission = (D * S.dc + R * S.rc) * (1 + S.vat);
+  const erosion = D * (1 - S.r0 / rate(S.T));
+  const total = realRent + commission + erosion;
+  return { realRent, commission, erosion, total, monthly: total / S.T, dollar: total / S.T / S.r0 };
+}
+function breakEven() {
+  const cpD = (1 - S.r0 / rate(S.T)) + S.dc * (1 + S.vat);
+  let s = 0; for (let k = 0; k < S.T; k++) s += S.r0 / rate(k);
+  const cpR = s + S.rc * (1 + S.vat);
+  return cpD / cpR;
+}
+
+// ---------- formatting ----------
+const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g, '٫');
+const mil = v => fa((v / 1e6).toFixed(1)) + ' میلیون';
+const toman = v => v >= 1e9 ? fa((v / 1e9).toFixed(v % 1e9 ? 2 : 0)) + ' میلیارد' : mil(v);
+const hostToman = v => fa(Math.round(v).toLocaleString('en-US')) + ' تومان';
+const pct = v => fa((v * 100).toFixed(1)) + '٪';
+
+// ---------- sample Listings ----------
+const L = [
+  { token: 'waA1', title: 'آپارتمان ۷۰ متری دوخوابه نوساز', district: 'سعادت‌آباد', D: 700e6, R: 45e6, area: 70, rooms: 2, year: 1402, floor: [2, 4], elev: true, park: true },
+  { token: 'waB2', title: '۶۱ متر تک‌خواب، قابل تبدیل', district: 'جنت‌آباد جنوبی', D: 200e6, R: 30e6, area: 61, rooms: 1, year: 1398, floor: [3, 5], elev: true, park: false,
+    conv: { lo: { D: 100e6, R: 33e6 }, hi: { D: 1100e6, R: 3e6 } } },
+  { token: 'waC3', title: 'واحد ۸۵ متری، اجاره توافقی', district: 'پونک', D: 500e6, R: null, reason: 'اجاره توافقی', area: 85, rooms: 2, year: 1395, floor: [1, 3], elev: false, park: true },
+  { token: 'waD4', title: 'رهن کامل ۶۱/۵ متر', district: 'شهرک غرب', D: 1700e6, R: 0, area: 61.5, rooms: 1, year: null, floor: [4, 6], elev: true, park: true },
+  { token: 'waE5', title: 'سوئیت مناسب دانشجو', district: 'امیرآباد', D: 300e6, R: 25e6, area: null, rooms: 1, year: 1385, floor: null, elev: false, park: false },
+  { token: 'waF6', title: 'آپارتمان ۹۰ متری نورگیر، قابل تبدیل', district: 'تهرانپارس', D: 500e6, R: 20e6, area: 90, rooms: 2, year: 1400, floor: [5, 7], elev: true, park: true,
+    conv: { lo: { D: 300e6, R: 34e6 }, hi: { D: 700e6, R: 6e6 } } },
+  { token: 'waG7', title: 'دو خواب ۷۵ متری', district: 'ونک', D: 400e6, R: 35e6, state: 'loading' },
+  { token: 'waH8', title: 'آپارتمان ۵۵ متری', district: 'نارمک', D: 250e6, R: 18e6, state: 'failed' },
+];
+
+// derived per Listing
+function derive(l) {
+  if (l.state) return { state: l.state };
+  if (l.R === null) return { state: 'sentinel', reason: l.reason };
+  const adv = cost(l.D, l.R);
+  const out = { state: 'ok', adv, perM2: l.area ? adv.monthly / l.area : null };
+  if (l.conv) {
+    const lo = cost(l.conv.lo.D, l.conv.lo.R), hi = cost(l.conv.hi.D, l.conv.hi.R);
+    const crate = (l.conv.lo.R - l.conv.hi.R) / (l.conv.hi.D - l.conv.lo.D);
+    const best = lo.total <= hi.total ? 'lo' : 'hi';
+    const bestCost = best === 'lo' ? lo : hi;
+    out.conv = { lo, hi, crate, best, bestCost, hint: bestCost.total <= adv.total * 0.99 };
+  }
+  return out;
+}
+
+// ---------- in-memory renter state ----------
+const saved = {};   // token -> { note: string }
+let openPop = null, openNote = null, modalFor = null, cTab = 'cost', cSheet = false;
+
+// ---------- URL state ----------
+const P = new URLSearchParams(location.search);
+let variant = P.get('variant') || 'A', page = P.get('page') || 'list', li = +(P.get('listing') || 1);
+const VARIANTS = { A: 'Band in host card', B: 'Badge + popover', C: 'Side column + dock' };
+function push() {
+  const q = new URLSearchParams({ variant, page }); if (page === 'detail') q.set('listing', li);
+  history.replaceState(null, '', '?' + q); openPop = openNote = modalFor = null; cSheet = false; render();
+}
+
+// ---------- shared fragments ----------
+const ICON_BM = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
+const ICON_NOTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>`;
+function fieldsRow(l) {
+  const f = [];
+  if (l.area) f.push(`${fa(l.area)} م²`);
+  if (l.rooms != null) f.push(`${fa(l.rooms)} خواب`);
+  if (l.year) f.push(fa(l.year));
+  if (l.floor) f.push(`طبقه ${fa(l.floor[0])} از ${fa(l.floor[1])}`);
+  if (l.elev != null) f.push(`آسانسور <span class="${l.elev ? 'yes' : 'no'}">${l.elev ? '✓' : '✗'}</span>`);
+  if (l.park != null) f.push(`پارکینگ <span class="${l.park ? 'yes' : 'no'}">${l.park ? '✓' : '✗'}</span>`);
+  return f;
+}
+const saveBtn = (t, cls = 'al-icon') => `<button class="${cls} ${saved[t] ? 'on' : ''}" data-act="save" data-t="${t}" title="${saved[t] ? 'ذخیره شده' : 'ذخیره'}">${ICON_BM(!!saved[t])}</button>`;
+const noteMark = t => saved[t] && saved[t].note ? `<span class="note-ico" title="${saved[t].note}">✎ یادداشت</span>` : '';
+const hintText = d => d.conv && d.conv.hint ? `<span class="al-hint">با تبدیل: ${mil(d.conv.bestCost.monthly)}</span>` : '';
+function stateBlock(d) {
+  if (d.state === 'loading') return `<div class="skel" style="width:70%"></div><div class="skel" style="width:45%;margin-top:6px"></div>`;
+  if (d.state === 'failed') return `<div class="al-fail">اطلاعات بارگذاری نشد <button data-act="retry">تلاش دوباره</button></div>`;
+  return null;
+}
+function headline(d) {
+  if (d.state === 'sentinel') return `<span class="al-dash">—</span> <span class="al-reason">${d.reason}</span>`;
+  return `<span class="al-head">${mil(d.adv.monthly)}</span> <span class="al-sub">در ماه</span>`;
+}
+function noteEditor(t, inline = true) {
+  return `<div class="notebox" style="display:flex;flex-direction:column;gap:6px">
+    <textarea class="al-note" id="note-${t}" placeholder="یادداشت برای این آگهی…">${saved[t] ? saved[t].note : ''}</textarea>
+    <div style="display:flex;gap:6px"><button class="al-btn" data-act="note-save" data-t="${t}">ذخیره یادداشت</button>
+    <button class="al-btn ghost" data-act="note-cancel">انصراف</button></div>
+    <div class="al-sub">${saved[t] ? '' : 'ذخیرهٔ یادداشت، آگهی را هم ذخیره می‌کند.'}</div></div>`;
+}
+
+// ---------- detail pieces (shared content, variants arrange it differently) ----------
+function breakdown(d) {
+  return `<div class="al-break">
+    <span>اجارهٔ واقعی</span><span class="v">${mil(d.adv.realRent)}</span>
+    <span>کمیسیون</span><span class="v">${mil(d.adv.commission)}</span>
+    <span>کاهش ارزش ودیعه</span><span class="v">${mil(d.adv.erosion)}</span>
+    <span style="border-top:1px solid #e3eeec;padding-top:4px">هزینهٔ واقعی ${fa(S.T)} ماه</span><span class="v" style="border-top:1px solid #e3eeec;padding-top:4px">${mil(d.adv.total)}</span></div>`;
+}
+function convTable(l, d) {
+  if (!d.conv) return '';
+  const c = d.conv, rows = [['آگهی', l.D, l.R, d.adv, 'adv'], ['کم‌ودیعه', l.conv.lo.D, l.conv.lo.R, c.lo, 'lo'], ['پرودیعه', l.conv.hi.D, l.conv.hi.R, c.hi, 'hi']];
+  return `<table class="al-tbl"><tr><th></th><th>ودیعه</th><th>اجاره</th><th>هزینهٔ ماهانه</th></tr>
+    ${rows.map(r => `<tr class="${r[4] === c.best ? 'best' : ''}"><td>${r[0]}${r[4] === c.best ? ' ★' : ''}</td><td>${toman(r[1])}</td><td>${mil(r[2])}</td><td>${mil(r[3].monthly)}</td></tr>`).join('')}
+  </table>
+  <div class="al-sub">نرخ تبدیل این آگهی: ${pct(c.crate)} در ماه · نقطهٔ سربه‌سر شما: ${pct(breakEven())}</div>`;
+}
+const assumptions = () => `<div class="al-foot">T = ${fa(S.T)} ماه · دلار ${fa(S.r0 / 1000)} ← ${fa(S.r6 / 1000)} ← ${fa(S.r12 / 1000)} هزار · ویرایش ${fa(S.editedDaysAgo)} روز پیش · <a href="#" data-act="settings">تنظیمات هزینه</a></div>`;
+function notePreview(t) {
+  if (!saved[t]) return `<span class="al-sub">ذخیره نشده</span>`;
+  return saved[t].note ? `<div class="d-notepreview">${saved[t].note}</div>` : `<span class="al-sub">بدون یادداشت</span>`;
+}
+
+// ---------- VARIANT A: band inside the host card / full stacked panel ----------
+function A_list(l, d) {
+  const sb = stateBlock(d);
+  const body = sb ? `<div style="grid-column:1">${sb}</div>` : `
+    <div class="row1">${headline(d)} ${d.perM2 ? `<span class="al-sub">· ${mil(d.perM2)} / م²</span>` : ''} ${hintText(d)}</div>
+    <div class="al-fields">${fieldsRow(l).map(x => `<span>${x}</span>`).join('<span>·</span>')}</div>
+    <div class="acts">${saveBtn(l.token)}<button class="al-icon" data-act="note-open" data-t="${l.token}" title="یادداشت">${ICON_NOTE}</button></div>
+    ${openNote === l.token ? noteEditor(l.token) : (saved[l.token] && saved[l.token].note ? `<div class="notebox al-sub">✎ ${saved[l.token].note}</div>` : '')}`;
+  return `<div class="hcard hwrap"><div style="display:flex;gap:12px">${hostTxt(l)}<div class="thumb"></div></div>
+    <div class="a-band al"><div style="grid-column:1/-1"><span class="al-mark">آلونک</span></div>${body}</div></div>`;
+}
+function A_detail(l, d) {
+  const sb = stateBlock(d);
+  if (sb) return `<div class="d-panel al"><span class="al-mark">آلونک</span>${sb}</div>`;
+  if (d.state === 'sentinel') return `<div class="d-panel al"><span class="al-mark">آلونک</span>${headline(d)}<div class="d-acts">${saveBtn(l.token)}</div></div>`;
+  return `<div class="d-panel al">
+    <span class="al-mark">آلونک · هزینهٔ واقعی</span>
+    <div><div class="d-big">${mil(d.adv.monthly)} <span class="al-sub">در ماه</span></div>
+      <div class="al-sub">≈ $${fa(Math.round(d.adv.dollar))} در ماه به دلار امروز ${d.perM2 ? `· ${mil(d.perM2)} / م²` : ''}</div></div>
+    <div class="d-sec"><h3>جزئیات</h3>${breakdown(d)}</div>
+    ${d.conv ? `<div class="d-sec"><h3>قابل تبدیل</h3>${convTable(l, d)}</div>` : ''}
+    <div class="d-sec"><h3>ذخیره و یادداشت</h3><div class="d-acts">${saveBtn(l.token)}
+      <button class="al-btn ghost" data-act="note-open" data-t="${l.token}">${saved[l.token] && saved[l.token].note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}</button></div>
+      ${openNote === l.token ? noteEditor(l.token) : notePreview(l.token)}</div>
+    <div class="d-sec">${assumptions()}</div></div>`;
+}
+
+// ---------- VARIANT B: badge over thumbnail + popover / summary + accordion, Note in a modal ----------
+function B_list(l, d) {
+  let badge;
+  if (d.state === 'loading') badge = `<div class="b-badge"><div class="skel" style="height:12px"></div></div>`;
+  else if (d.state === 'failed') badge = `<button class="b-badge muted" data-act="retry">⟳ تلاش دوباره</button>`;
+  else if (d.state === 'sentinel') badge = `<button class="b-badge muted" data-act="pop" data-t="${l.token}">— <small>${d.reason}</small></button>`;
+  else badge = `<button class="b-badge ${d.conv && d.conv.hint ? 'hint' : ''}" data-act="pop" data-t="${l.token}">${mil(d.adv.monthly)}<small>هزینهٔ واقعی ماهانه</small></button>`;
+  const bm = saved[l.token] ? `<button class="b-saved" data-act="pop" data-t="${l.token}">${ICON_BM(true)}</button>` : '';
+  const pop = openPop === l.token && d.state !== 'loading' && d.state !== 'failed' ? `<div class="b-pop al">
+      <span class="al-mark">آلونک</span>
+      <div>${headline(d)}</div>
+      ${d.perM2 ? `<div class="al-sub">${mil(d.perM2)} / م²</div>` : ''}
+      ${hintText(d)}
+      <div class="al-fields">${fieldsRow(l).map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="acts">${saveBtn(l.token)}<button class="al-btn ghost" data-act="modal" data-t="${l.token}">✎ ${saved[l.token] && saved[l.token].note ? 'یادداشت' : 'افزودن یادداشت'}</button></div>
+      ${saved[l.token] && saved[l.token].note ? `<div class="al-sub">${saved[l.token].note}</div>` : ''}</div>` : '';
+  return `<div class="hcard">${hostTxt(l)}<div class="thumb">${badge}${bm}</div>${pop}</div>`;
+}
+function B_detail(l, d) {
+  const sb = stateBlock(d);
+  if (sb) return `<div class="bd al"><div class="bd-sum">${sb}</div></div>`;
+  return `<div class="bd al">
+    <div class="bd-sum"><div class="grow"><span class="al-mark">آلونک</span><div>${headline(d)}</div>
+      ${d.state === 'ok' ? `<div class="al-sub">≈ $${fa(Math.round(d.adv.dollar))} · ${mil(d.adv.total)} برای ${fa(S.T)} ماه ${d.perM2 ? `· ${mil(d.perM2)} / م²` : ''}</div>` : ''}
+      ${hintText(d)}</div>
+      ${saveBtn(l.token)}<button class="al-icon" data-act="modal" data-t="${l.token}" title="یادداشت">${ICON_NOTE}</button></div>
+    ${d.state === 'ok' ? `<details><summary>جزئیات هزینه</summary><div class="inner">${breakdown(d)}</div></details>
+    ${d.conv ? `<details open><summary>مقایسهٔ تبدیل ودیعه و اجاره</summary><div class="inner">${convTable(l, d)}</div></details>` : ''}` : ''}
+    <details><summary>یادداشت</summary><div class="inner">${notePreview(l.token)}</div></details>
+    <div class="inner" style="padding-top:10px;border-top:1px solid #e3eeec">${assumptions()}</div></div>`;
+}
+
+// ---------- VARIANT C: ledger column beside each card / sticky dock + tabbed sheet ----------
+function C_list(l, d) {
+  const sb = stateBlock(d);
+  const col = sb ? `<div class="c-col al"><span class="al-mark">آلونک</span>${sb}</div>` : `<div class="c-col al">
+      <span class="al-mark">آلونک</span>
+      <div>${d.state === 'sentinel' ? `<span class="al-dash">—</span><div class="al-reason">${d.reason}</div>` : `<div class="al-head">${mil(d.adv.monthly)}</div><div class="al-sub">در ماه</div>`}</div>
+      ${d.perM2 ? `<div class="al-sub">${mil(d.perM2)} / م²</div>` : ''}
+      ${hintText(d)}
+      <ul>${fieldsRow(l).map(x => `<li>${x}</li>`).join('')}</ul>
+      <div class="acts">${saveBtn(l.token)}<button class="al-icon" data-act="note-open" data-t="${l.token}">${ICON_NOTE}</button></div></div>`;
+  const notes = openNote === l.token ? `<div class="c-notes al">${noteEditor(l.token)}</div>`
+    : saved[l.token] && saved[l.token].note ? `<div class="c-notes al al-sub">✎ ${saved[l.token].note}</div>` : '';
+  return `<div class="c-pair"><div class="hcard">${hostTxt(l)}<div class="thumb"></div></div>${col}${notes}</div>`;
+}
+function C_detail(l, d) {
+  const sb = stateBlock(d);
+  const dock = `<div class="cd-dock al"><div class="grow">
+      ${sb ? sb : d.state === 'sentinel' ? `<span class="big">—</span> <span>${d.reason}</span>` :
+      `<span class="big">${mil(d.adv.monthly)}</span> <span style="opacity:.8">در ماه · ≈ $${fa(Math.round(d.adv.dollar))}</span>
+       ${d.conv && d.conv.hint ? `<div style="font-size:12px;color:#fde68a">با تبدیل: ${mil(d.conv.bestCost.monthly)}</div>` : ''}`}</div>
+      ${saveBtn(l.token)}<button class="al-icon" data-act="sheet" data-tab="note">${ICON_NOTE}</button>
+      ${d.state === 'ok' ? `<button class="open" data-act="sheet">${cSheet ? 'بستن' : 'جزئیات'}</button>` : ''}</div>`;
+  if (!cSheet || d.state !== 'ok') return dock;
+  const tabs = [['cost', 'هزینه'], ...(d.conv ? [['conv', 'تبدیل']] : []), ['note', 'یادداشت'], ['assume', 'فرضیات']];
+  const tab = tabs.some(t => t[0] === cTab) ? cTab : 'cost';
+  const content = tab === 'cost' ? breakdown(d) + (d.perM2 ? `<div class="al-sub" style="margin-top:6px">${mil(d.perM2)} / م²</div>` : '')
+    : tab === 'conv' ? convTable(l, d)
+    : tab === 'note' ? (openNote === l.token ? noteEditor(l.token) : `${notePreview(l.token)}<div style="margin-top:8px"><button class="al-btn ghost" data-act="note-open" data-t="${l.token}">ویرایش</button></div>`)
+    : assumptions();
+  return `<div class="cd-sheet al"><div class="tabs">${tabs.map(t => `<button class="${t[0] === tab ? 'on' : ''}" data-act="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>${content}</div>${dock}`;
+}
+
+// ---------- host page mocks ----------
+function hostTxt(l) {
+  return `<div class="txt"><a class="title" href="?variant=${variant}&page=detail&listing=${L.indexOf(l)}">${l.title}</a>
+    <span class="desc">ودیعه: ${hostToman(l.D)}</span>
+    <span class="desc">${l.R === 0 ? 'رهن کامل' : l.R === null ? 'اجاره: توافقی' : 'اجاره: ' + hostToman(l.R)}</span>
+    <span class="desc" style="margin-top:auto">آژانس املاک در ${l.district}</span></div>`;
+}
+function listPage() {
+  const fn = { A: A_list, B: B_list, C: C_list }[variant];
+  return `<main><div class="grid ${variant === 'C' ? 'c-mode' : ''}">${L.map(l => fn(l, derive(l))).join('')}</div><div style="height:80px"></div></main>`;
+}
+function detailPage() {
+  const l = L[li] || L[0], d = derive(l);
+  const fn = { A: A_detail, B: B_detail, C: C_detail }[variant];
+  const card = fn(l, d);
+  const hostRows = `<div class="hgroup"><div><span class="al-sub">متراژ</span><b>${l.area ? fa(l.area) : '—'}</b></div><div><span class="al-sub">ساخت</span><b>${l.year ? fa(l.year) : '—'}</b></div><div><span class="al-sub">اتاق</span><b>${l.rooms != null ? fa(l.rooms) : '—'}</b></div></div>
+    <div class="hrows"><div class="hrow"><span>ودیعه</span><span>${hostToman(l.D)}</span></div><div class="hrow"><span>اجارهٔ ماهانه</span><span>${l.R === null ? 'توافقی' : l.R === 0 ? 'رایگان' : hostToman(l.R)}</span></div>
+    <div class="hrow"><span>طبقه</span><span>${l.floor ? fa(l.floor[0]) + ' از ' + fa(l.floor[1]) : '—'}</span></div></div>`;
+  // A: panel right under the price rows. B: summary above the price rows. C: dock at the bottom of the column.
+  const right = variant === 'A' ? `<h1>${l.title}</h1><span class="al-sub" style="color:#777">${l.district}</span>${hostRows}${card}<div class="hdesc">توضیحات آگهی… آپارتمان نورگیر، نزدیک مترو، مناسب خانوادهٔ کم‌جمعیت.</div>`
+    : variant === 'B' ? `<h1>${l.title}</h1><span class="al-sub" style="color:#777">${l.district}</span>${card}${hostRows}<div class="hdesc">توضیحات آگهی… آپارتمان نورگیر، نزدیک مترو، مناسب خانوادهٔ کم‌جمعیت.</div>`
+    : `<h1>${l.title}</h1><span class="al-sub" style="color:#777">${l.district}</span>${hostRows}<div class="hdesc">توضیحات آگهی… آپارتمان نورگیر، نزدیک مترو، مناسب خانوادهٔ کم‌جمعیت.<br>${'متن بیشتر برای اسکرول. '.repeat(30)}</div>${card}`;
+  const picker = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${L.map((x, i) => `<a class="back" style="background:#fff;border:1px solid #ddd;border-radius:999px;padding:2px 10px;${i === li ? 'border-color:#0f766e;color:#0f766e' : ''}" href="?variant=${variant}&page=detail&listing=${i}">${fa(i + 1)}. ${x.title.slice(0, 18)}</a>`).join('')}</div>`;
+  return `<main><a class="back" href="?variant=${variant}&page=list">→ بازگشت به فهرست</a>${picker}<div class="detail"><div class="col">${right}</div><div class="col"><div class="gallery"></div></div></div><div style="height:90px"></div></main>`;
+}
+
+function modal() {
+  if (!modalFor) return '';
+  return `<div class="modal-bg" data-act="modal-close"><div class="modal al" data-stop="1"><b>یادداشت</b>${noteEditor(modalFor)}</div></div>`;
+}
+function bar() {
+  return `<div class="proto-bar"><button data-act="prev">◀</button><span class="lbl">${variant} (${VARIANTS[variant]})</span><button data-act="next">▶</button>
+    <span class="sep"></span><button class="${page === 'list' ? 'on' : ''}" data-act="page" data-p="list">List</button><button class="${page === 'detail' ? 'on' : ''}" data-act="page" data-p="detail">Detail</button></div>`;
+}
+function render() {
+  document.getElementById('app').innerHTML =
+    `<div class="host-top"><div class="logo"></div><div class="search">جستجو در اجارهٔ آپارتمان</div></div>
+     <div class="host-note">PROTOTYPE · صفحهٔ میزبان شبیه‌سازی‌شده؛ فقط بخش سبز (آلونک) طراحی است.</div>
+     ${page === 'list' ? listPage() : detailPage()}${modal()}${bar()}`;
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  if (t.dataset.act === 'modal-close' && e.target.closest('[data-stop]')) return;
+  const act = t.dataset.act, tok = t.dataset.t; const keys = Object.keys(VARIANTS);
+  e.preventDefault();
+  switch (act) {
+    case 'prev': variant = keys[(keys.indexOf(variant) + keys.length - 1) % keys.length]; return push();
+    case 'next': variant = keys[(keys.indexOf(variant) + 1) % keys.length]; return push();
+    case 'page': page = t.dataset.p; return push();
+    case 'save': if (saved[tok]) delete saved[tok]; else saved[tok] = { note: '' }; break;
+    case 'pop': openPop = openPop === tok ? null : tok; break;
+    case 'note-open': openNote = tok; break;
+    case 'note-cancel': openNote = null; modalFor = null; break;
+    case 'note-save': { const v = document.getElementById('note-' + tok).value.trim(); saved[tok] = { note: v }; openNote = null; modalFor = null; break; }
+    case 'modal': modalFor = tok; break;
+    case 'modal-close': modalFor = null; break;
+    case 'sheet': cSheet = t.dataset.tab ? true : !cSheet; if (t.dataset.tab) cTab = t.dataset.tab; break;
+    case 'tab': cTab = t.dataset.tab; break;
+    case 'retry': alert('PROTOTYPE: would retry the detail fetch'); return;
+    case 'settings': alert('PROTOTYPE: opens the Cost settings page'); return;
+  }
+  render();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  const keys = Object.keys(VARIANTS);
+  if (e.key === 'ArrowLeft') { variant = keys[(keys.indexOf(variant) + 1) % keys.length]; push(); }
+  if (e.key === 'ArrowRight') { variant = keys[(keys.indexOf(variant) + keys.length - 1) % keys.length]; push(); }
+});
+render();
+</script>
+</body>
+</html>
