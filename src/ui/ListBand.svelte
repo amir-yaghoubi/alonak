@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Watchable } from '@/src/shared/storageItem';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { priceChangeView } from '@/src/sheet/priceChange';
+  import type { Watchable } from '@/src/shared/storageItem';
   import { bandFigures } from './bandView';
-  import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
+  import { CardController } from './cardController.svelte';
+  import type { SaveSources } from './saveControl.svelte';
 
   interface Props {
     token: string;
@@ -24,75 +25,37 @@
     now?: () => number;
   }
 
-  let { token, load, settings, pause, whenVisible, saves, onOpenSettings, now = Date.now }: Props = $props();
+  let { whenVisible, ...sources }: Props = $props();
 
   // svelte-ignore state_referenced_locally
-  const save = new SaveControl(token, saves);
+  const card = new CardController(sources);
 
-  let result = $state<DetailFetchResult | 'loading'>('loading');
-  let cost = $state<StoredCostSettings | null>(null);
-  let pausedUntil = $state<number | null>(null);
-
-  async function fetchNow() {
-    result = 'loading';
-    result = await load(token);
-  }
-
-  onMount(() => {
-    whenVisible(() => void fetchNow());
-    void settings.getValue().then((v) => (cost ??= v));
-    void pause.getValue().then((v) => (pausedUntil = v));
-    // Live refresh (spec §5.5): recompute in place when Cost settings change.
-    const stopSettings = settings.watch((v) => (cost = v));
-    const stopPause = pause.watch((v) => (pausedUntil = v));
-    const stopSaves = save.start();
-    return () => {
-      stopSettings();
-      stopPause();
-      stopSaves();
-    };
-  });
+  onMount(() => card.start(whenVisible));
 
   const figures = $derived(
-    result !== 'loading' && result.status === 'ok' && cost ? bandFigures(result.listing, cost) : null,
+    card.result !== 'loading' && card.result.status === 'ok' && card.cost ? bandFigures(card.result.listing, card.cost) : null,
   );
-  const loading = $derived(result === 'loading' || (result.status === 'ok' && !cost));
-  const rateLimited = $derived(loading && pausedUntil !== null && pausedUntil > now());
-
-  const listing = $derived(result !== 'loading' && result.status === 'ok' ? result.listing : null);
-  /** Spec §5.4: disabled while loading or failed; Gone and Broken allow only unsave. */
-  const mode = $derived<SaveMode>(
-    listing && cost ? 'full' : result !== 'loading' && (result.status === 'gone' || result.status === 'broken') ? 'unsave-only' : 'off',
-  );
-
-  /** Spec §8.6: the Price change chip; never for Gone, Broken or a card without data. */
-  const changed = $derived(listing && cost ? save.priceChange(listing.price) : null);
-  const changeTip = $derived(changed && cost ? priceChangeView(changed, cost).tooltip : '');
-
-  function openSettings(e: MouseEvent) {
-    e.preventDefault();
-    onOpenSettings();
-  }
+  const changeTip = $derived(card.changed && card.cost ? priceChangeView(card.changed, card.cost).tooltip : '');
 </script>
 
-{#if result === 'loading' || result.status !== 'not-rental'}
-  <div class="al-root al-band" dir="rtl" lang="fa" aria-busy={loading} data-token={token}>
+{#if card.result === 'loading' || card.result.status !== 'not-rental'}
+  <div class="al-root al-band" dir="rtl" lang="fa" aria-busy={card.loading} data-token={card.token}>
     <div class="al-body">
       <span class="al-mark">آلونک</span>
-      {#if loading}
+      {#if card.loading}
         <div class="al-skel" style="inline-size: 70%"></div>
         <div class="al-skel" style="inline-size: 45%"></div>
-        {#if rateLimited}
+        {#if card.rateLimited}
           <div class="al-muted">دیوار محدود کرده، کمی صبر</div>
         {/if}
-      {:else if result !== 'loading' && result.status === 'failed'}
+      {:else if card.result !== 'loading' && card.result.status === 'failed'}
         <div class="al-fail">
           اطلاعات بارگذاری نشد
-          <button type="button" class="al-link" onclick={fetchNow}>تلاش دوباره</button>
+          <button type="button" class="al-link" onclick={card.fetchNow}>تلاش دوباره</button>
         </div>
-      {:else if result !== 'loading' && result.status === 'gone'}
+      {:else if card.result !== 'loading' && card.result.status === 'gone'}
         <div class="al-muted">آگهی دیگر در دیوار نیست</div>
-      {:else if result !== 'loading' && result.status === 'broken'}
+      {:else if card.result !== 'loading' && card.result.status === 'broken'}
         <div class="al-muted">قالب دیوار تغییر کرده؛ آلونک را به‌روز کنید</div>
       {:else if figures}
         <div class="al-row1">
@@ -104,13 +67,13 @@
             {#if figures.perM2}<span class="al-sub">· {figures.perM2} / م²</span>{/if}
             {#if figures.hint}<span class="al-hint">{figures.hint}</span>{/if}
           {/if}
-          {#if changed}
+          {#if card.changed}
             <button
               type="button"
               class="al-changed"
               data-act="price-refresh"
               title={`${changeTip} · برای به‌روزرسانی در شیت کلیک کنید`}
-              onclick={() => save.refresh(listing)}
+              onclick={() => card.save.refresh(card.listing)}
             >
               قیمت تغییر کرده
             </button>
@@ -131,28 +94,28 @@
       <button
         type="button"
         class="al-icon"
-        class:al-on={save.view.saved}
+        class:al-on={card.save.view.saved}
         data-act="save"
-        disabled={!save.canToggle(mode)}
-        aria-pressed={save.view.saved}
-        title={save.view.saved ? 'حذف از ذخیره‌ها' : 'ذخیره'}
-        aria-label={save.view.saved ? 'حذف از ذخیره‌ها' : 'ذخیره'}
-        onclick={() => save.toggle(listing)}
+        disabled={!card.save.canToggle(card.mode)}
+        aria-pressed={card.save.view.saved}
+        title={card.save.view.saved ? 'حذف از ذخیره‌ها' : 'ذخیره'}
+        aria-label={card.save.view.saved ? 'حذف از ذخیره‌ها' : 'ذخیره'}
+        onclick={() => card.save.toggle(card.listing)}
       >
-        <svg viewBox="0 0 24 24" fill={save.view.saved ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill={card.save.view.saved ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M6 3h12v18l-6-4-6 4z" />
         </svg>
-        {#if save.view.syncing}<span class="al-sync" title="در حال همگام‌سازی"></span>{/if}
+        {#if card.save.view.syncing}<span class="al-sync" title="در حال همگام‌سازی"></span>{/if}
       </button>
       <button
         type="button"
         class="al-icon"
         data-act="note"
-        disabled={!save.canNote(mode)}
+        disabled={!card.save.canNote(card.mode)}
         title="یادداشت"
         aria-label="یادداشت"
-        aria-expanded={save.editing}
-        onclick={() => (save.editing ? save.closeEditor() : save.openEditor())}
+        aria-expanded={card.save.editing}
+        onclick={() => (card.save.editing ? card.save.closeEditor() : card.save.openEditor())}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M4 20h4L19 9l-4-4L4 16z" />
@@ -160,25 +123,25 @@
       </button>
     </div>
 
-    {#if save.view.saved && save.view.note && !save.editing}
-      <div class="al-note" title={save.view.note}>✎ {save.view.note}</div>
+    {#if card.save.view.saved && card.save.view.note && !card.save.editing}
+      <div class="al-note" title={card.save.view.note}>✎ {card.save.view.note}</div>
     {/if}
-    {#if save.view.pending && !save.view.syncing}
+    {#if card.save.view.pending && !card.save.view.syncing}
       <div class="al-pending">در انتظار همگام‌سازی</div>
     {/if}
-    {#if save.message}
+    {#if card.save.message}
       <div class="al-msg" role="alert">
-        {save.message.kind === 'no-sheet' ? 'اول شیت را وصل کنید' : save.message.text}
-        <a href="#settings" class="al-link" onclick={openSettings}>تنظیمات</a>
+        {card.save.message.kind === 'no-sheet' ? 'اول شیت را وصل کنید' : card.save.message.text}
+        <a href="#settings" class="al-link" onclick={card.openSettings}>تنظیمات</a>
       </div>
     {/if}
-    {#if save.editing}
+    {#if card.save.editing}
       <div class="al-editor">
         <!-- svelte-ignore a11y_autofocus -->
-        <textarea bind:value={save.draft} rows="2" placeholder="یادداشت…" aria-label="یادداشت" autofocus></textarea>
+        <textarea bind:value={card.save.draft} rows="2" placeholder="یادداشت…" aria-label="یادداشت" autofocus></textarea>
         <div class="al-editor-acts">
-          <button type="button" class="al-btn" data-act="note-save" onclick={() => save.saveNote(listing)}>ذخیره</button>
-          <button type="button" class="al-link" data-act="note-cancel" onclick={() => save.closeEditor()}>انصراف</button>
+          <button type="button" class="al-btn" data-act="note-save" onclick={() => card.save.saveNote(card.listing)}>ذخیره</button>
+          <button type="button" class="al-link" data-act="note-cancel" onclick={() => card.save.closeEditor()}>انصراف</button>
         </div>
       </div>
     {/if}
