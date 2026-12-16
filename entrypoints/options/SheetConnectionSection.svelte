@@ -2,17 +2,13 @@
   import { onMount } from 'svelte';
   import { toPersianDigits } from '@/src/format/persian';
   import type { SheetConnection } from '@/src/sheet/client';
-  import {
-    SETUP_GUIDE_URL,
-    statusLine,
-    validateExecUrl,
-    type ConnectionStatus,
-    type ConnectOutcome,
-  } from '@/src/sheet/connection';
+  import type { ReadItem } from '@/src/shared/storageItem';
+  import { SETUP_GUIDE_URL, validateExecUrl, type ConnectionStatus, type ConnectOutcome } from '@/src/sheet/connection';
+  import { execUrlErrorText, statusLine } from '@/src/ui/sheetText';
 
   interface Props {
     /** The `sheetConnection` storage item (or a fake). */
-    connectionItem: { getValue(): Promise<SheetConnection | null> };
+    connectionItem: ReadItem<SheetConnection | null>;
     /** `تست اتصال`: ping, store on success, reload savedState (service worker). */
     connect: (connection: SheetConnection) => Promise<ConnectOutcome>;
     /** Ping the stored connection (service worker). */
@@ -91,7 +87,7 @@
         aria-describedby="sheet-url-note"
       />
       <div id="sheet-url-note" class="note error">
-        {#if urlTouched && !urlCheck.ok}{urlCheck.error}{/if}
+        {#if urlTouched && !urlCheck.ok}{execUrlErrorText(urlCheck.error)}{/if}
       </div>
     </div>
 

@@ -42,13 +42,8 @@ const convertible = (advertised: 'low' | 'high'): PriceInputs => {
 
 const row = (token: string, price: PriceInputs, over: Partial<RowSummary> = {}) => summary(token, { price, ...over });
 const state = (...rows: RowSummary[]): SavedState => ({ fetchedAt: AT, rows: Object.fromEntries(rows.map((r) => [r.token, r])) });
-const entry = (token: string, type: OutboxEntry['type'], price?: PriceInputs): OutboxEntry => ({
-  id: 'x',
-  type,
-  token,
-  inputs: price ? ({ price } as OutboxEntry['inputs']) : null,
-  queuedAt: AT,
-});
+const entry = (token: string, type: OutboxEntry['type'], price?: PriceInputs): OutboxEntry =>
+  ({ id: 'x', type, token, inputs: price ? { price } : null, queuedAt: AT }) as OutboxEntry;
 const box = (...entries: OutboxEntry[]): Outbox => Object.fromEntries(entries.map((e) => [e.token, e]));
 
 /** Three plain Saved listings at 20, 30 and 40 million rent. */
@@ -188,6 +183,12 @@ describe('rankAmongSaved (spec §8.7)', () => {
 });
 
 describe('comparisonText (spec §8.7 line)', () => {
+  it('reads `گران‌تر از همهٔ M` for an unsaved Listing dearer than every Saved one', () => {
+    const r = rank(fixed(50), state(...THREE))!;
+    expect(r.rank).toBe(4);
+    expect(comparisonText(r)).toMatch(/^گران‌تر از همهٔ ۳ ذخیره‌شده · .+ میلیون گران‌تر از ارزان‌ترین$/);
+  });
+
   it.each([
     [{ rank: 2, total: 12, cheapest: false, gap: 3_240_000, converted: false }, 'رتبه ۲ از ۱۲ ذخیره‌شده · ۳٫۲ میلیون گران‌تر از ارزان‌ترین'],
     [{ rank: 1, total: 4, cheapest: true, gap: 1_500_000, converted: false }, 'ارزان‌ترین از ۴ ذخیره‌شده · ۱٫۵ میلیون ارزان‌تر از دومی'],
@@ -196,6 +197,14 @@ describe('comparisonText (spec §8.7 line)', () => {
       'رتبه ۳ از ۵ ذخیره‌شده · ۰٫۸ میلیون گران‌تر از ارزان‌ترین (با تبدیل)',
     ],
     [{ rank: 1, total: 3, cheapest: true, gap: 0, converted: true }, 'ارزان‌ترین از ۳ ذخیره‌شده · ۰٫۰ میلیون ارزان‌تر از دومی (با تبدیل)'],
+    // Not saved and dearer than every Saved listing: no `رتبه ۴ از ۳`.
+    [{ rank: 4, total: 3, cheapest: false, gap: 30_000_000, converted: false }, 'گران‌تر از همهٔ ۳ ذخیره‌شده · ۳۰٫۰ میلیون گران‌تر از ارزان‌ترین'],
+    [
+      { rank: 6, total: 5, cheapest: false, gap: 2_000_000, converted: true },
+      'گران‌تر از همهٔ ۵ ذخیره‌شده · ۲٫۰ میلیون گران‌تر از ارزان‌ترین (با تبدیل)',
+    ],
+    // A tie with the dearest still ranks: M of M.
+    [{ rank: 3, total: 3, cheapest: false, gap: 20_000_000, converted: false }, 'رتبه ۳ از ۳ ذخیره‌شده · ۲۰٫۰ میلیون گران‌تر از ارزان‌ترین'],
   ])('%o', (r, text) => {
     expect(comparisonText(r)).toBe(text);
   });

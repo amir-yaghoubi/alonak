@@ -1,6 +1,6 @@
 import type { DetailCache } from './detailCache';
 import { parseListing } from './parseListing';
-import type { ParsedListing } from './types';
+import type { ListingFields, ParsedListing } from './types';
 
 export const DETAIL_API = 'https://api.divar.ir/v8/posts-v2/web/';
 
@@ -16,8 +16,11 @@ export type DetailFetchResult =
   | { status: 'gone' }
   /** Network error or 5xx: retryable. (A 429 never reaches a card: the queue pauses and retries.) */
   | { status: 'failed'; reason: string }
-  /** Other 4xx (with its `httpStatus`), non-JSON, or an unexpected shape. */
-  | { status: 'broken'; reason: string; httpStatus?: number };
+  /**
+   * Other 4xx (with its `httpStatus`), non-JSON, or an unexpected shape; `fields`
+   * when the Divar fields still parsed (spec §5.4).
+   */
+  | { status: 'broken'; reason: string; httpStatus?: number; fields?: ListingFields };
 
 /** The raw response behind a result, for the broken state's diagnostic sample. */
 export interface RawResponse {

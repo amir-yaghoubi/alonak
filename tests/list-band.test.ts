@@ -142,6 +142,21 @@ describe('ListBand (spec §5.2, §5.4)', () => {
     expect(target.textContent).toContain(text);
   });
 
+  it('Broken shows the fields row when the fields parsed', async () => {
+    const r = parseListing(loadJson('broken-edited'));
+    render({ load: async () => r as DetailFetchResult });
+    await settle();
+    expect(target.textContent).toContain('قالب دیوار تغییر کرده؛ آلونک را به‌روز کنید');
+    expect(target.querySelector('.al-fields')).not.toBeNull();
+    expect(target.textContent).toContain('آسانسور');
+  });
+
+  it('Broken without parsed fields shows no fields row', async () => {
+    render({ load: async () => ({ status: 'broken', reason: 'non-JSON response' }) });
+    await settle();
+    expect(target.querySelector('.al-fields')).toBeNull();
+  });
+
   it('a price sentinel shows — and the reason, with the fields row', async () => {
     render({ load: async () => ok('sentinel-deposit-negotiable') });
     await settle();

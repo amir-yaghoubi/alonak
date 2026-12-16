@@ -5,16 +5,13 @@
  * error or with no sheet connected.
  */
 import type { ParsedListing, PriceInputs } from '@/src/divar/types';
-import type { SheetConnection, SheetError } from '@/src/sheet/client';
+import type { SheetConnection } from '@/src/sheet/client';
 import { savedView, type Outbox, type WriteRequest } from '@/src/sheet/outbox';
 import { priceChangeFor, type PriceChange } from '@/src/sheet/priceChange';
 import { EMPTY_SAVED_STATE, type SavedState } from '@/src/sheet/savedState';
 import type { WriteOutcome } from '@/src/sheet/writer';
-
-export interface Watchable<T> {
-  getValue(): Promise<T>;
-  watch(cb: (value: T) => void): () => void;
-}
+import type { Watchable } from '@/src/shared/storageItem';
+import { writeErrorText } from './sheetText';
 
 /** Where a card's Save and Note come from: the two storage items and the write message. */
 export interface SaveSources {
@@ -36,22 +33,6 @@ export interface SaveSources {
 export type SaveMode = 'off' | 'unsave-only' | 'full';
 
 export type SaveMessage = { kind: 'no-sheet' } | { kind: 'error'; text: string };
-
-/** The inline error for a write the sheet refused (spec §8.5 "Non-retryable"). */
-export function writeErrorText(error: SheetError): string {
-  switch (error.kind) {
-    case 'bad_secret':
-      return 'ذخیره نشد: رمز شیت اشتباه است.';
-    case 'schema_mismatch':
-      return 'ذخیره نشد: نسخهٔ اسکریپت شیت با افزونه نمی‌خواند.';
-    case 'misconfigured':
-      return 'ذخیره نشد: استقرار اسکریپت شیت درست تنظیم نشده.';
-    case 'bad_request':
-      return 'ذخیره نشد: شیت درخواست را نپذیرفت.';
-    case 'retryable':
-      return 'ذخیره نشد. دوباره تلاش کنید.';
-  }
-}
 
 export class SaveControl {
   readonly token: string;

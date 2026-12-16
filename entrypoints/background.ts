@@ -1,10 +1,10 @@
 import { createBadge } from '@/src/badge';
-import { createBrokenState, divarBrokenItem } from '@/src/divar/brokenState';
+import { createBrokenState, divarBrokenItem, divarReleaseItem } from '@/src/divar/brokenState';
 import { createDetailCache } from '@/src/divar/detailCache';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createDetailFetcher } from '@/src/divar/fetchQueue';
 import type { Message } from '@/src/messages';
-import { createSheetClient, fetchTransport } from '@/src/sheet/client';
+import { createSheetClient, fetchTransport, internalError } from '@/src/sheet/client';
 import { checkStoredConnection, connectSheet, statusFromError, type ConnectDeps } from '@/src/sheet/connection';
 import { outboxItem } from '@/src/sheet/outbox';
 import { watchOutboxRetry } from '@/src/sheet/outboxRetry';
@@ -50,6 +50,8 @@ export default defineBackground(() => {
     now: () => new Date(),
     // A failed recomputeAll is retried once after the next successful sheet call (spec §7.5).
     onSuccess: () => void recompute.retryIfFailed(),
+    // The stale-sheet check a connect left owed when its list failed (spec §7.3).
+    afterConnect: (meta) => recompute.recomputeIfStale(meta),
   });
   const observed = writer.observe(client);
   // Recompute the sheet's cost columns after a Cost settings save (spec §7.5).
@@ -71,6 +73,8 @@ export default defineBackground(() => {
     now: () => new Date(),
     // The stale-sheet check (spec §7.3).
     afterConnect: (meta) => recompute.recomputeIfStale(meta),
+    // In line with saves, so a write in flight cannot land across the reset.
+    exclusive: (fn) => writer.exclusive(fn),
   };
   watchOutboxRetry({
     outboxItem,
@@ -87,26 +91,26 @@ export default defineBackground(() => {
       case 'reportDivarBroken':
         void broken.raise(message.dependency, { sampleToken: message.token ?? null });
         return false;
+      case 'reportDivarRelease':
+        void divarReleaseItem.setValue(message.release);
+        return false;
       case 'openCostSettings':
         void browser.runtime.openOptionsPage();
         return false;
       case 'connectSheet':
         void connectSheet({ url: message.url, secret: message.secret }, sheet)
-          .catch((err) => ({ status: statusFromError({ kind: 'retryable', cause: 'internal', detail: String(err) }), listed: null }))
+          .catch((err) => ({ status: statusFromError(internalError(err)), listed: null }))
           .then(sendResponse);
         return true;
       case 'checkSheetConnection':
         void checkStoredConnection(sheet)
-          .catch((err) => statusFromError({ kind: 'retryable', cause: 'internal', detail: String(err) }))
+          .catch((err) => statusFromError(internalError(err)))
           .then(sendResponse);
         return true;
       case 'sheetWrite':
         void writer
           .write(message.request)
-          .catch((err) => ({
-            status: 'error' as const,
-            error: { kind: 'retryable' as const, cause: 'internal' as const, detail: String(err) },
-          }))
+          .catch((err) => ({ status: 'error' as const, error: internalError(err) }))
           .then(sendResponse);
         return true;
       case 'retryRecompute':

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import SheetConnectionSection from '@/entrypoints/options/SheetConnectionSection.svelte';
 import { checkStoredConnection, connectSheet, type ConnectDeps } from '@/src/sheet/connection';
+import type { SheetConnection } from '@/src/sheet/client';
 import { savedStateItem } from '@/src/sheet/savedState';
 import { sheetConnectionItem } from '@/src/settings/storage';
 import { HEADERS } from '@/src/shared/sheetSchema';
@@ -27,7 +28,7 @@ async function render() {
     target,
     props: {
       connectionItem: sheetConnectionItem,
-      connect: (c) => connectSheet(c, deps),
+      connect: (c: SheetConnection) => connectSheet(c, deps),
       check: () => checkStoredConnection(deps),
     },
   });
@@ -87,7 +88,7 @@ describe('SheetConnectionSection', () => {
     type('url', EXEC_URL);
     type('secret', 'nope');
     await submit();
-    expect(status()).toBe('رمز اشتباه است.');
+    expect(status()).toBe('رمز شیت اشتباه است.');
     expect(await sheetConnectionItem.getValue()).toBeNull();
   });
 
@@ -97,7 +98,7 @@ describe('SheetConnectionSection', () => {
     type('secret', h.connection.secret);
     h.fail('login-html');
     await submit();
-    expect(status()).toContain('استقرار اسکریپت درست تنظیم نشده');
+    expect(status()).toContain('استقرار اسکریپت شیت درست تنظیم نشده');
   });
 
   it('a schema major mismatch links to the new script', async () => {

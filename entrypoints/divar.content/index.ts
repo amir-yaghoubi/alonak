@@ -3,7 +3,7 @@ import { mount, unmount } from 'svelte';
 import { writable } from 'svelte/store';
 import { createDetailPlacement } from '@/src/divar/anchors';
 import { shadowUiAnchor, syncAnchor, trackAnchor } from '@/src/divar/anchorTracker';
-import { divarReleaseItem, readReleaseVersion, type DivarDependency } from '@/src/divar/brokenState';
+import { readReleaseVersion, type DivarDependency } from '@/src/divar/brokenState';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createBandTracker, scrollParent, trackBands, watchForNoListings, type BandHandle } from '@/src/divar/listCards';
 import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
@@ -26,7 +26,7 @@ export default defineContentScript({
     void ensureCardFont();
     // For the diagnostic report (spec §7.4): the page's `window.env.RELEASE_VERSION`.
     const release = readReleaseVersion([...document.scripts].map((s) => s.textContent ?? ''));
-    if (release) void divarReleaseItem.setValue(release);
+    if (release) void sendMessage({ type: 'reportDivarRelease', release }).catch(() => undefined);
     let stop: (() => void) | null = null;
     let current: PageKind | null = null;
     let generation = 0;
@@ -101,6 +101,7 @@ async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promi
               .catch(fetchFailed)
               .then((r) => (placement.listingLoaded(r), r)),
           settings: costSettingsItem,
+          pause: fetchPauseItem,
           onOpenSettings,
           fallback,
           saves: SAVES,

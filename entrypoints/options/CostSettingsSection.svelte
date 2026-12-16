@@ -14,16 +14,11 @@
   } from '@/src/settings/costForm';
   import { describeDollarStamp } from '@/src/settings/stamp';
   import type { StoredCostSettings } from '@/src/settings/storage';
-
-  interface SettingsItem {
-    getValue(): Promise<StoredCostSettings>;
-    setValue(value: StoredCostSettings): Promise<void>;
-    watch(cb: (value: StoredCostSettings) => void): () => void;
-  }
+  import type { StorageItem, Watchable } from '@/src/shared/storageItem';
 
   interface Props {
     /** The `costSettings` storage item (or a fake). */
-    item: SettingsItem;
+    item: StorageItem<StoredCostSettings> & Watchable<StoredCostSettings>;
     /** Clock, for tests. */
     now?: () => Date;
   }

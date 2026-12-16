@@ -1,6 +1,6 @@
 import { compareConvertible } from '@/src/cost/convertible';
 import { computeRealCost, perSquareMetre } from '@/src/cost/model';
-import type { ParsedListing } from '@/src/divar/types';
+import type { ListingFields, ParsedListing } from '@/src/divar/types';
 import { formatMillions } from '@/src/format/persian';
 import type { StoredCostSettings } from '@/src/settings/storage';
 import { sentinelReason } from './detailView';
@@ -56,7 +56,7 @@ export function bandFigures(listing: ParsedListing, s: StoredCostSettings): Band
  * The Divar fields row, in order: area, rooms, year built, floor, elevator, parking.
  * A missing field is left out; rare shapes (`بدون اتاق`, `همکف`) keep Divar's text.
  */
-export function divarFields(l: ParsedListing): BandField[] {
+export function divarFields(l: ListingFields): BandField[] {
   const f: BandField[] = [];
   if (l.area) f.push({ text: l.area.value === null ? l.area.text : `${l.area.text} م²` });
   if (l.rooms) f.push({ text: l.rooms.value === null ? l.rooms.text : `${l.rooms.text} اتاق` });

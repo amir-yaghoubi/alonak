@@ -1,13 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Watchable } from '@/src/shared/storageItem';
   import type { DivarBroken } from '@/src/divar/brokenState';
   import { diagnosticReport } from '@/src/divar/diagnostics';
   import { describeDollarStamp } from '@/src/settings/stamp';
-
-  interface Watchable<T> {
-    getValue(): Promise<T>;
-    watch(cb: (value: T) => void): () => void;
-  }
 
   interface Props {
     /** `divarBroken` (storage.local). */

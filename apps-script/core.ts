@@ -288,7 +288,7 @@ export function readMeta(values: Cell[][] | null): SheetMeta | null {
   return { costSettings, lastRecomputeAt: cellTime(byKey.get('lastRecomputeAt')) };
 }
 
-/** `_meta` rows in `META_KEYS` order, for `recomputeAll` (slice 08). */
+/** `_meta` rows in `META_KEYS` order, written by `recomputeAll`. */
 export function metaRows(costSettings: CostSettings, schemaVersion: string, lastRecomputeAt: string): Cell[][] {
   return META_KEYS.map((k) => {
     if (k === 'schemaVersion') return [k, schemaVersion];

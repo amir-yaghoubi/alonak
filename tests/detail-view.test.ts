@@ -88,7 +88,7 @@ describe('detailFigures for Convertible Listings', () => {
     expect(f.convertible.breakEven).toBe('این مالک: ۸٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪');
   });
 
-  it('a Convertible Listing without slider data shows only the advertised split', () => {
+  it('a Convertible Listing without a Conversion range in RENT_SLIDER shows only the advertised split', () => {
     const f = detailFigures(listing('convertible-no-slider-edited'), COST_SETTINGS_FALLBACK);
     expect(f.kind === 'figures' && f.convertible).toBeNull();
     expect(f.kind === 'figures' && f.headline).toBe('۳۵٫۶ میلیون');

@@ -1,4 +1,5 @@
 import { storage } from 'wxt/utils/storage';
+import type { StorageItem } from '@/src/shared/storageItem';
 import type { DetailFetchResult } from './fetchQueue';
 
 /** Which Divar dependency looks changed (spec §4.5). */
@@ -25,10 +26,7 @@ export const OTHER_4XX_TO_RAISE = 3;
 export const CLEAN_PARSES_TO_CLEAR = 5;
 export const SAMPLE_MAX_CHARS = 4_000;
 
-export interface BrokenStore {
-  getValue(): Promise<DivarBroken | null>;
-  setValue(value: DivarBroken | null): Promise<void>;
-}
+export type BrokenStore = StorageItem<DivarBroken | null>;
 
 export interface BrokenState {
   /** Feed one detail result fetched from Divar (not a cache hit), with its raw body when there is one. */

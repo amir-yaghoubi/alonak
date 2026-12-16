@@ -159,6 +159,19 @@ describe('parseListing on recorded fixtures', () => {
     expect(parseListing(loadJson('broken-edited')).status).toBe('broken');
   });
 
+  it('a Broken result keeps the optional fields that parsed (spec §5.4 "fields row if parsed")', () => {
+    const r = parseListing(loadJson('broken-edited'));
+    if (r.status !== 'broken') throw new Error(r.status);
+    expect(r.fields).toBeDefined();
+    expect(r.fields!.area?.value).toBeGreaterThan(0);
+    expect(typeof r.fields!.elevator).toBe('boolean');
+  });
+
+  it('a shape-Broken result has no fields', () => {
+    const r = parseListing({ category: 'apartment-rent', sections: [] });
+    expect(r).toEqual({ status: 'broken', reason: 'no LIST_DATA section' });
+  });
+
   it('a non-rental Listing is reported as not-rental', () => {
     expect(parseListing(loadJson('not-rental'))).toEqual({
       status: 'not-rental',

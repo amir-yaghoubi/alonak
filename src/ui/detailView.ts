@@ -24,7 +24,7 @@ export interface DetailFigures {
   /** `۱۲ ماه` */
   term: string;
   breakdown: { label: string; value: string }[];
-  /** The Convertible section; null for non-convertible Listings and Convertible ones without slider data. */
+  /** The Convertible section; null for non-convertible Listings and Convertible ones without a Conversion range. */
   convertible: ConvertibleTable | null;
 }
 

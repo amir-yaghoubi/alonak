@@ -4,16 +4,26 @@ import {
   checkStoredConnection,
   connectSheet,
   statusFromError,
-  statusLine,
   validateExecUrl,
   type ConnectDeps,
 } from '@/src/sheet/connection';
+import { parseListing } from '@/src/divar/parseListing';
+import { outboxItem } from '@/src/sheet/outbox';
 import { EMPTY_SAVED_STATE, savedStateItem } from '@/src/sheet/savedState';
-import { sheetConnectionItem } from '@/src/settings/storage';
+import { createSheetWriter } from '@/src/sheet/writer';
+import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
+import { loadJson } from './fixtures';
+import { statusLine } from '@/src/ui/sheetText';
 import { HEADERS, SCHEMA_VERSION } from '@/src/shared/sheetSchema';
 import { createSheetHarness, EXEC_URL, type SheetHarness } from './support/sheetHarness';
 
 const NOW = new Date('2026-12-20T10:00:00.000Z');
+
+const listing = (name: string) => {
+  const r = parseListing(loadJson(name));
+  if (r.status !== 'listing') throw new Error(name);
+  return r.listing;
+};
 
 function deps(h: SheetHarness): ConnectDeps {
   return { client: h.client, connectionItem: sheetConnectionItem, savedStateItem, now: () => NOW };
@@ -44,8 +54,8 @@ describe('statusLine', () => {
     expect(connected.text).toContain('«خانه»');
     expect(connected.text).toContain('۱٫۰');
     expect(statusLine({ kind: 'misconfigured', detail: '' }).text).toContain('استقرار');
-    expect(statusLine({ kind: 'bad-secret' }).text).toBe('رمز اشتباه است.');
-    const mismatch = statusLine({ kind: 'schema-mismatch', scriptVersion: '2.0' });
+    expect(statusLine({ kind: 'bad_secret' }).text).toBe('رمز شیت اشتباه است.');
+    const mismatch = statusLine({ kind: 'schema_mismatch', scriptVersion: '2.0' });
     expect(mismatch.text).toContain('۲٫۰');
     expect(mismatch.link).toBeDefined();
     expect(statusLine({ kind: 'unreachable', detail: 'x' }).tone).toBe('error');
@@ -54,9 +64,9 @@ describe('statusLine', () => {
   it('maps every SheetError', () => {
     expect(statusFromError({ kind: 'misconfigured', detail: 'd' })).toEqual({ kind: 'misconfigured', detail: 'd' });
     expect(statusFromError({ kind: 'bad_request', detail: 'd' })).toEqual({ kind: 'misconfigured', detail: 'd' });
-    expect(statusFromError({ kind: 'bad_secret', detail: 'd' })).toEqual({ kind: 'bad-secret' });
+    expect(statusFromError({ kind: 'bad_secret', detail: 'd' })).toEqual({ kind: 'bad_secret' });
     expect(statusFromError({ kind: 'schema_mismatch', scriptVersion: null, detail: 'd' })).toEqual({
-      kind: 'schema-mismatch',
+      kind: 'schema_mismatch',
       scriptVersion: null,
     });
     expect(statusFromError({ kind: 'retryable', cause: 'internal', detail: 'd' })).toEqual({
@@ -98,7 +108,7 @@ describe('connectSheet (contract)', () => {
 
     const out = await connectSheet({ ...h.connection, secret: 'wrong' }, deps(h));
 
-    expect(out).toEqual({ status: { kind: 'bad-secret' }, listed: null });
+    expect(out).toEqual({ status: { kind: 'bad_secret' }, listed: null });
     expect(await sheetConnectionItem.getValue()).toEqual(previous);
     expect((await savedStateItem.getValue()).fetchedAt).toBe('2026-01-01T00:00:00.000Z');
   });
@@ -116,11 +126,11 @@ describe('connectSheet (contract)', () => {
     expect((await connectSheet(h.connection, deps(h))).status.kind).toBe('unreachable');
   });
 
-  it('a script of another major is schema-mismatch', async () => {
+  it('a script of another major is schema_mismatch', async () => {
     const h = createSheetHarness();
     h.env.schemaVersion = '2.0';
     expect((await connectSheet(h.connection, deps(h))).status).toEqual({
-      kind: 'schema-mismatch',
+      kind: 'schema_mismatch',
       scriptVersion: '2.0',
     });
     expect(await sheetConnectionItem.getValue()).toBeNull();
@@ -141,7 +151,46 @@ describe('connectSheet (contract)', () => {
     expect(out.status.kind).toBe('connected');
     expect(out.listed).toBeNull();
     expect(await sheetConnectionItem.getValue()).toEqual(h.connection);
-    expect(await savedStateItem.getValue()).toEqual(EMPTY_SAVED_STATE);
+    // The stale-sheet check is owed to the next successful list (spec §7.3).
+    expect(await savedStateItem.getValue()).toEqual({ ...EMPTY_SAVED_STATE, staleCheck: { meta: null } });
+  });
+});
+
+describe('connectSheet and the writer', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('waits for a write in flight before it resets savedState', async () => {
+    const old = createSheetHarness({ main: [[HEADERS.token, HEADERS.note]] });
+    const next = createSheetHarness({ main: [[HEADERS.token, HEADERS.note], ['tokNew', '']] });
+    await sheetConnectionItem.setValue(old.connection);
+    await savedStateItem.setValue({ fetchedAt: NOW.toISOString(), rows: {} });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const writer = createSheetWriter({
+      client: {
+        call: async (conn, action, args) => {
+          if (action === 'upsert') await gate;
+          return old.client.call(conn, action, args);
+        },
+      },
+      connectionItem: sheetConnectionItem,
+      settingsItem: costSettingsItem,
+      savedStateItem,
+      outboxItem,
+      now: () => NOW,
+    });
+
+    const write = writer.write({ kind: 'save', token: 'tokOld', listing: listing('fixed-split') });
+    const connect = connectSheet(next.connection, { ...deps(next), exclusive: writer.exclusive });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(next.requests).toHaveLength(0); // ping waits for the write
+
+    release();
+    await write;
+    const out = await connect;
+    expect(out.listed).toBe(1);
+    // The old sheet's row never lands in the new sheet's cache.
+    expect(Object.keys((await savedStateItem.getValue()).rows)).toEqual(['tokNew']);
   });
 });
 

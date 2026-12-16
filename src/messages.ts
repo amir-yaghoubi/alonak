@@ -1,6 +1,7 @@
 import type { DivarDependency } from '@/src/divar/brokenState';
 import type { DetailFetchResult } from '@/src/divar/fetchQueue';
 import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
+import { internalError } from '@/src/sheet/client';
 import type { WriteRequest } from '@/src/sheet/outbox';
 import type { RecomputeOutcome } from '@/src/sheet/recompute';
 import type { WriteOutcome } from '@/src/sheet/writer';
@@ -16,6 +17,8 @@ export type Message =
   | { type: 'openCostSettings' }
   /** A DOM anchor trigger fired on a Divar page (spec §4.5): raise the broken state. */
   | { type: 'reportDivarBroken'; dependency: DivarDependency; token?: string }
+  /** The page's `window.env.RELEASE_VERSION`, kept for the diagnostic report (spec §7.4). */
+  | { type: 'reportDivarRelease'; release: string }
   /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
   | { type: 'connectSheet'; url: string; secret: string }
   /** Ping the stored connection for the status line; stores nothing. */
@@ -31,6 +34,7 @@ export interface MessageResponses {
   fetchListing: DetailFetchResult;
   openCostSettings: void;
   reportDivarBroken: void;
+  reportDivarRelease: void;
   connectSheet: ConnectOutcome;
   checkSheetConnection: ConnectionStatus;
   sheetWrite: WriteOutcome;
@@ -49,5 +53,5 @@ export function fetchFailed(err: unknown): DetailFetchResult {
 
 /** Outcome for a write the service worker could not answer: shown as an error, never queued. */
 export function writeFailed(err: unknown): WriteOutcome {
-  return { status: 'error', error: { kind: 'retryable', cause: 'internal', detail: `message: ${String(err)}` } };
+  return { status: 'error', error: internalError(err, 'message') };
 }
