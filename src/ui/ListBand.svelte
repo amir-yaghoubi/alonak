@@ -4,7 +4,7 @@
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { priceChangeView } from '@/src/sheet/priceChange';
   import type { Watchable } from '@/src/shared/storageItem';
-  import { bandFigures } from './bandView';
+  import { bandFigures, divarFields, type BandField } from './bandView';
   import { CardController } from './cardController.svelte';
   import type { SaveSources } from './saveControl.svelte';
 
@@ -38,6 +38,17 @@
   const changeTip = $derived(card.changed && card.cost ? priceChangeView(card.changed, card.cost).tooltip : '');
 </script>
 
+{#snippet fieldsRow(fields: BandField[])}
+  <div class="al-fields">
+    {#each fields as f, i (f.text)}
+      {#if i > 0}<span class="al-dot">·</span>{/if}
+      <span>
+        {f.text}{#if f.mark !== undefined}&nbsp;<span class={f.mark ? 'al-yes' : 'al-no'}>{f.mark ? '✓' : '✗'}</span>{/if}
+      </span>
+    {/each}
+  </div>
+{/snippet}
+
 {#if card.result === 'loading' || card.result.status !== 'not-rental'}
   <div class="al-root al-band" dir="rtl" lang="fa" aria-busy={card.loading} data-token={card.token}>
     <div class="al-body">
@@ -57,6 +68,7 @@
         <div class="al-muted">آگهی دیگر در دیوار نیست</div>
       {:else if card.result !== 'loading' && card.result.status === 'broken'}
         <div class="al-muted">قالب دیوار تغییر کرده؛ آلونک را به‌روز کنید</div>
+        {#if card.result.fields}{@render fieldsRow(divarFields(card.result.fields))}{/if}
       {:else if figures}
         <div class="al-row1">
           {#if figures.kind === 'sentinel'}
@@ -79,14 +91,7 @@
             </button>
           {/if}
         </div>
-        <div class="al-fields">
-          {#each figures.fields as f, i (f.text)}
-            {#if i > 0}<span class="al-dot">·</span>{/if}
-            <span>
-              {f.text}{#if f.mark !== undefined}&nbsp;<span class={f.mark ? 'al-yes' : 'al-no'}>{f.mark ? '✓' : '✗'}</span>{/if}
-            </span>
-          {/each}
-        </div>
+        {@render fieldsRow(figures.fields)}
       {/if}
     </div>
 

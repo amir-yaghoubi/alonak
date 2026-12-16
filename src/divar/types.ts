@@ -39,10 +39,8 @@ export interface Floor {
   of: number | null;
 }
 
-export interface ParsedListing {
-  category: 'apartment-rent';
-  title: string;
-  neighbourhood: string | null;
+/** The Divar fields row's inputs (spec §4.3 tiers 2 and 3). */
+export interface ListingFields {
   /** null = missing (absent in the response), never broken. */
   area: OptionalField | null;
   yearBuilt: OptionalField | null;
@@ -51,6 +49,12 @@ export interface ParsedListing {
   /** Absent means ✗. */
   elevator: boolean;
   parking: boolean;
+}
+
+export interface ParsedListing extends ListingFields {
+  category: 'apartment-rent';
+  title: string;
+  neighbourhood: string | null;
   price: PriceInputs;
 }
 
@@ -58,5 +62,8 @@ export type ParseResult =
   | { status: 'listing'; listing: ParsedListing }
   /** A valid Detail response for another category: no Info card, not broken. */
   | { status: 'not-rental'; category: string }
-  /** The response did not match the expected shape (spec §4.3 "Shape", "Three tiers"). */
-  | { status: 'broken'; reason: string };
+  /**
+   * The response did not match the expected shape (spec §4.3 "Shape", "Three tiers").
+   * `fields` is set when only the price inputs failed, for the fields row (spec §5.4).
+   */
+  | { status: 'broken'; reason: string; fields?: ListingFields };

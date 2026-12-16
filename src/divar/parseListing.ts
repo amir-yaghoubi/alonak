@@ -3,6 +3,7 @@ import { normalizeTitle } from './normalize';
 import type { Split } from '@/src/cost/model';
 import type {
   Floor,
+  ListingFields,
   OptionalField,
   ParsedListing,
   ParseResult,
@@ -177,6 +178,17 @@ export function parseListing(json: unknown): ParseResult {
   }
   if (rows.get(T.convertibleRow) === T.notConvertible) convertible = false;
 
+  const fields: ListingFields = {
+    // Tier 2: optional fields.
+    area: optionalField(infoItems.get(T.area) ?? null),
+    yearBuilt: optionalField(infoItems.get(T.yearBuilt) ?? null),
+    rooms: optionalField(infoItems.get(T.rooms) ?? null),
+    floor: parseFloor(rows.get(T.floor) ?? null),
+    // Tier 3: amenities, absent = ✗.
+    elevator: features.get(T.elevator) ?? false,
+    parking: features.get(T.parking) ?? false,
+  };
+
   // Tier 1: price inputs: the RENT_SLIDER (Convertible), else the price rows.
   let deposit: PriceValue;
   let rent: PriceValue;
@@ -194,11 +206,11 @@ export function parseListing(json: unknown): ParseResult {
     const depositText = rows.get(T.deposit) ?? null;
     const rentText = rows.get(T.rent) ?? null;
     if (depositText === null || rentText === null) {
-      return { status: 'broken', reason: 'no price rows' };
+      return { status: 'broken', reason: 'no price rows', fields };
     }
     const d = parsePriceText(depositText);
     const r = parsePriceText(rentText);
-    if (!d || !r) return { status: 'broken', reason: 'price rows did not parse' };
+    if (!d || !r) return { status: 'broken', reason: 'price rows did not parse', fields };
     deposit = d;
     rent = r;
   }
@@ -215,14 +227,7 @@ export function parseListing(json: unknown): ParseResult {
     category: 'apartment-rent',
     title,
     neighbourhood: str(webInfo.district_persian),
-    // Tier 2: optional fields.
-    area: optionalField(infoItems.get(T.area) ?? null),
-    yearBuilt: optionalField(infoItems.get(T.yearBuilt) ?? null),
-    rooms: optionalField(infoItems.get(T.rooms) ?? null),
-    floor: parseFloor(rows.get(T.floor) ?? null),
-    // Tier 3: amenities, absent = ✗.
-    elevator: features.get(T.elevator) ?? false,
-    parking: features.get(T.parking) ?? false,
+    ...fields,
     price: {
       deposit: deposit.kind === 'number' ? deposit.value : null,
       rent: rent.kind === 'number' ? rent.value : null,
