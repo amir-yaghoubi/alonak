@@ -16,6 +16,7 @@ import { parseListing } from '@/src/divar/parseListing';
 import { COST_SETTINGS_FALLBACK } from '@/src/settings/storage';
 import DetailPanel from '@/src/ui/DetailPanel.svelte';
 import { loadHtml, loadJson } from './fixtures';
+import { fakeSaves } from './support/saveSources';
 
 const MARKER = 'جای‌گذاری جایگزین';
 const PRICE_TITLES = ['ودیعه', 'اجارهٔ ماهانه', 'ودیعه و اجاره'];
@@ -161,6 +162,7 @@ describe('Detail placement', () => {
         },
         settings: { getValue: async () => COST_SETTINGS_FALLBACK, watch: () => () => {} },
         onOpenSettings: () => {},
+        saves: fakeSaves().sources,
         fallback,
       },
     });
@@ -220,6 +222,7 @@ describe('DetailPanel fallback marker', () => {
         load: async () => ok(),
         settings: { getValue: async () => COST_SETTINGS_FALLBACK, watch: () => () => {} },
         onOpenSettings: () => {},
+        saves: fakeSaves().sources,
         fallback: writable(false),
       },
     });

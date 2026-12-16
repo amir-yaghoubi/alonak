@@ -8,6 +8,7 @@ import { COST_SETTINGS_FALLBACK, type StoredCostSettings } from '@/src/settings/
 import ListBand from '@/src/ui/ListBand.svelte';
 import { computeRealCost } from '@/src/cost/model';
 import { loadJson } from './fixtures';
+import { fakeSaves } from './support/saveSources';
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
@@ -57,6 +58,8 @@ function render(opts: {
         if (opts.visible === false) show = cb;
         else cb();
       },
+      saves: fakeSaves().sources,
+      onOpenSettings: () => {},
     },
   });
   return { show: () => show?.() };
@@ -80,7 +83,7 @@ describe('ListBand (spec §5.2, §5.4)', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the headline, per-m² and fields row, with disabled Save and Note', async () => {
+  it('shows the headline, per-m² and fields row, with Save and Note enabled', async () => {
     render({ load: async () => ok('fixed-split') });
     await settle();
     const c = computeRealCost(COST_SETTINGS_FALLBACK, { deposit: 500_000_000, rent: 20_000_000 });
@@ -88,7 +91,7 @@ describe('ListBand (spec §5.2, §5.4)', () => {
     expect(target.textContent).toContain('/ م²');
     expect(target.querySelector('.al-fields')!.textContent).toContain('۸۵ م²');
     const buttons = [...target.querySelectorAll<HTMLButtonElement>('.al-acts button')];
-    expect(buttons.map((b) => b.disabled)).toEqual([true, true]);
+    expect(buttons.map((b) => b.disabled)).toEqual([false, false]);
     expect(target.textContent).not.toContain('$');
   });
 

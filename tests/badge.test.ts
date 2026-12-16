@@ -11,15 +11,44 @@ describe('toolbar badge (spec §9)', () => {
 
   it('red is "!"', () => expect(BADGE_RED.text).toBe('!'));
 
-  it('merges partial inputs and applies text and colour', async () => {
-    const action = { setBadgeText: vi.fn(async () => {}), setBadgeBackgroundColor: vi.fn(async () => {}) };
+  const fakeAction = () => ({ setBadgeText: vi.fn(async () => {}), setBadgeBackgroundColor: vi.fn(async () => {}) });
+
+  it('applies text and colour as inputs change', async () => {
+    const action = fakeAction();
     const badge = createBadge(action);
-    await badge.set({ orange: true });
+    await badge.setOrangeInput('outbox', true);
     expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: BADGE_ORANGE.text });
     expect(action.setBadgeBackgroundColor).toHaveBeenLastCalledWith({ color: BADGE_ORANGE.color });
-    await badge.set({ divarBroken: true });
+    await badge.setDivarBroken(true);
     expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: '!' });
-    await badge.set({ divarBroken: false, orange: false });
+    await badge.setDivarBroken(false);
+    await badge.setOrangeInput('outbox', false);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
+  });
+
+  it('red wins over orange inputs, and orange returns when red clears', async () => {
+    const action = fakeAction();
+    const badge = createBadge(action);
+    await badge.setDivarBroken(true);
+    await badge.setOrangeInput('outbox', true);
+    await badge.setOrangeInput('recomputeFailure', true);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: BADGE_RED.text });
+    expect(action.setBadgeBackgroundColor).toHaveBeenLastCalledWith({ color: BADGE_RED.color });
+    expect(badge.orange).toBe(true);
+    await badge.setDivarBroken(false);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: BADGE_ORANGE.text });
+  });
+
+  it('orange is the OR of its inputs', async () => {
+    const action = fakeAction();
+    const badge = createBadge(action);
+    await badge.setOrangeInput('outbox', true);
+    await badge.setOrangeInput('recomputeFailure', true);
+    await badge.setOrangeInput('outbox', false);
+    expect(badge.orange).toBe(true);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: BADGE_ORANGE.text });
+    await badge.setOrangeInput('recomputeFailure', false);
+    expect(badge.orange).toBe(false);
     expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
   });
 });

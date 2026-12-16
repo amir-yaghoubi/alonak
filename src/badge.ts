@@ -1,14 +1,18 @@
 /**
  * The toolbar badge (spec §9): red `!` while the Divar broken state is raised,
- * else orange while a sheet write is pending or `recomputeAll` failed, else none.
- * Each feature feeds its own input through `createBadge().set`.
+ * else orange while any orange input is on, else none.
+ * Orange inputs: `outbox` (a sheet write is pending, spec §8.5) and
+ * `recomputeFailure` (`recomputeAll` failed, spec §7.5). Each feature feeds its
+ * own input; the badge ORs the orange inputs and red always wins.
  */
 export interface BadgeInputs {
   /** `divarBroken` is set (spec §4.5). */
   divarBroken: boolean;
-  /** Outbox non-empty or `recomputeFailure` set (spec §7.5, §8.3). */
+  /** Any orange input is on. */
   orange: boolean;
 }
+
+export type OrangeInput = 'outbox' | 'recomputeFailure';
 
 export interface Badge {
   text: string;
@@ -24,20 +28,42 @@ export function badgeFor(i: BadgeInputs): Badge | null {
   return null;
 }
 
-/** The part of `browser.action` the badge uses. */
+/** The part of `browser.action` the badge uses (a fake in tests). */
 export interface BadgeAction {
-  setBadgeText(details: { text: string }): Promise<void>;
-  setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+  setBadgeText(details: { text: string }): Promise<void> | void;
+  setBadgeBackgroundColor(details: { color: string }): Promise<void> | void;
 }
 
-export function createBadge(action: BadgeAction): { set(inputs: Partial<BadgeInputs>): Promise<void> } {
-  const inputs: BadgeInputs = { divarBroken: false, orange: false };
+export interface ToolbarBadge {
+  /** Raise or clear the red input. */
+  setDivarBroken(on: boolean): Promise<void>;
+  /** Turn one orange input on or off. */
+  setOrangeInput(input: OrangeInput, on: boolean): Promise<void>;
+  /** True while any orange input is on (whether or not red hides it). */
+  readonly orange: boolean;
+}
+
+export function createBadge(action: BadgeAction): ToolbarBadge {
+  let divarBroken = false;
+  const orange = new Set<OrangeInput>();
+  const paint = async () => {
+    const badge = badgeFor({ divarBroken, orange: orange.size > 0 });
+    if (badge) await action.setBadgeBackgroundColor({ color: badge.color });
+    await action.setBadgeText({ text: badge?.text ?? '' });
+  };
   return {
-    async set(changes) {
-      Object.assign(inputs, changes);
-      const badge = badgeFor(inputs);
-      if (badge) await action.setBadgeBackgroundColor({ color: badge.color });
-      await action.setBadgeText({ text: badge?.text ?? '' });
+    async setDivarBroken(on) {
+      divarBroken = on;
+      await paint();
+    },
+    async setOrangeInput(input, on) {
+      if (on === orange.has(input)) return;
+      if (on) orange.add(input);
+      else orange.delete(input);
+      await paint();
+    },
+    get orange() {
+      return orange.size > 0;
     },
   };
 }

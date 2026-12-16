@@ -6,16 +6,19 @@ import { createDetailFetcher } from '@/src/divar/fetchQueue';
 import type { Message } from '@/src/messages';
 import { createSheetClient, fetchTransport } from '@/src/sheet/client';
 import { checkStoredConnection, connectSheet, statusFromError, type ConnectDeps } from '@/src/sheet/connection';
+import { outboxItem } from '@/src/sheet/outbox';
+import { watchOutboxRetry } from '@/src/sheet/outboxRetry';
 import { savedStateItem } from '@/src/sheet/savedState';
-import { sheetConnectionItem } from '@/src/settings/storage';
+import { createSheetWriter } from '@/src/sheet/writer';
+import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
 
 export default defineBackground(() => {
   // One queue for all tabs (spec §4.4). A pause left over from a stopped worker is void.
   void fetchPauseItem.setValue(null);
-  // Red `!` while Divar looks changed (spec §4.5, §9). Other inputs (orange) are set by their features.
+  // Toolbar badge (spec §9): red `!` while Divar looks changed (spec §4.5); orange inputs are set by their features.
   const badge = createBadge(browser.action);
-  void divarBrokenItem.getValue().then((v) => badge.set({ divarBroken: v !== null }));
-  divarBrokenItem.watch((v) => void badge.set({ divarBroken: v !== null }));
+  void divarBrokenItem.getValue().then((v) => badge.setDivarBroken(v !== null));
+  divarBrokenItem.watch((v) => void badge.setDivarBroken(v !== null));
   const broken = createBrokenState({ store: divarBrokenItem });
   const fetcher = createDetailFetcher({
     onResult: (token, result, raw) => void broken.recordDetail(token, result, raw?.sample),
@@ -27,12 +30,30 @@ export default defineBackground(() => {
     },
   });
   // The only caller of the Tracking sheet script (spec §8.1).
+  const client = createSheetClient(fetchTransport());
+  // Saves, Notes and unsaves, the outbox and the saved-state refresh (spec §8.5).
+  const writer = createSheetWriter({
+    client,
+    connectionItem: sheetConnectionItem,
+    settingsItem: costSettingsItem,
+    savedStateItem,
+    outboxItem,
+    now: () => new Date(),
+    // Slice 08: retry a failed recomputeAll once after the next successful call (onSuccess).
+  });
   const sheet: ConnectDeps = {
-    client: createSheetClient(fetchTransport()),
+    // Any successful sheet call, connecting included, retries the outbox.
+    client: writer.observe(client),
     connectionItem: sheetConnectionItem,
     savedStateItem,
     now: () => new Date(),
   };
+  watchOutboxRetry({
+    outboxItem,
+    alarms: browser.alarms,
+    drain: () => writer.drain(),
+    setOutboxPending: (pending) => void badge.setOrangeInput('outbox', pending),
+  });
 
   browser.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
     switch (message.type) {
@@ -55,6 +76,18 @@ export default defineBackground(() => {
           .catch((err) => statusFromError({ kind: 'retryable', cause: 'internal', detail: String(err) }))
           .then(sendResponse);
         return true;
+      case 'sheetWrite':
+        void writer
+          .write(message.request)
+          .catch((err) => ({
+            status: 'error' as const,
+            error: { kind: 'retryable' as const, cause: 'internal' as const, detail: String(err) },
+          }))
+          .then(sendResponse);
+        return true;
+      case 'refreshSavedState':
+        void writer.refreshIfStale().catch(() => undefined);
+        return false;
     }
     return false;
   });
