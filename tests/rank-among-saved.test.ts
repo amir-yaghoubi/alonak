@@ -42,13 +42,8 @@ const convertible = (advertised: 'low' | 'high'): PriceInputs => {
 
 const row = (token: string, price: PriceInputs, over: Partial<RowSummary> = {}) => summary(token, { price, ...over });
 const state = (...rows: RowSummary[]): SavedState => ({ fetchedAt: AT, rows: Object.fromEntries(rows.map((r) => [r.token, r])) });
-const entry = (token: string, type: OutboxEntry['type'], price?: PriceInputs): OutboxEntry => ({
-  id: 'x',
-  type,
-  token,
-  inputs: price ? ({ price } as OutboxEntry['inputs']) : null,
-  queuedAt: AT,
-});
+const entry = (token: string, type: OutboxEntry['type'], price?: PriceInputs): OutboxEntry =>
+  ({ id: 'x', type, token, inputs: price ? { price } : null, queuedAt: AT }) as OutboxEntry;
 const box = (...entries: OutboxEntry[]): Outbox => Object.fromEntries(entries.map((e) => [e.token, e]));
 
 /** Three plain Saved listings at 20, 30 and 40 million rent. */

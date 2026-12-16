@@ -32,7 +32,7 @@ const EMPTY_FIGURES: CostFigures = {
 
 /**
  * Cost columns from recorded price inputs, in whole toman. A sentinel leaves them
- * empty (spec §8.2). Slice 08's `recomputeAll` reuses this with `savedState` prices.
+ * empty (spec §8.2). `recomputeAll` reuses this with `savedState` prices.
  */
 export function costFigures(price: PriceInputs, area: number | null, s: CostSettings): CostFigures {
   const { deposit, rent, lowEnd, highEnd } = price;

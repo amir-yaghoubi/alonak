@@ -253,7 +253,7 @@ describe('the outbox (spec §8.5)', () => {
     expect(cell('AaBb12', 'note')).toBe('offline');
   });
 
-  it('calls onSuccess after successful calls (slice 08 hooks its recompute retry here)', async () => {
+  it('calls onSuccess after successful calls (the recompute retry hooks in here)', async () => {
     const onSuccess = vi.fn();
     writer = newWriter(onSuccess);
     await writer.write({ kind: 'save', token: 'AaBb12', listing: L });

@@ -57,7 +57,8 @@ export function rankAmongSaved(
   tokens.delete(thisListing.token);
   for (const token of tokens) {
     if (!savedView(token, savedState, outbox).saved) continue;
-    const price = outbox[token]?.inputs?.price ?? savedState.rows[token]?.price;
+    const pending = outbox[token];
+    const price = pending && pending.type !== 'unsave' ? pending.inputs.price : savedState.rows[token]?.price;
     const fig = price ? comparisonFigure(price, s) : null;
     if (fig) others.push(fig.monthly);
   }

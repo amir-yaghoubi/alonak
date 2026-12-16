@@ -18,13 +18,10 @@ export type WriteRequest =
   /** The bookmark on a saved Listing: mark the row Removed. */
   | { kind: 'unsave'; token: string };
 
-export interface OutboxEntry {
+interface OutboxEntryBase {
   /** Identifies this version of the entry, so a send removes only what it sent. */
   id: string;
-  type: WriteRequest['kind'];
   token: string;
-  /** The parsed Listing (spec §8.5 "inputs"); null for an unsave. */
-  inputs: ParsedListing | null;
   /**
    * An unsent Note, carried forward when a later write for the same token replaces
    * this entry, so "Note, then unsave, then save" while offline keeps the Note.
@@ -34,6 +31,11 @@ export interface OutboxEntry {
   /** ISO time the entry was (re)queued. */
   queuedAt: string;
 }
+
+/** One pending write. Saves and Notes carry the parsed Listing (spec §8.5 "inputs"); an unsave has none. */
+export type OutboxEntry =
+  | (OutboxEntryBase & { type: 'save' | 'note'; inputs: ParsedListing })
+  | (OutboxEntryBase & { type: 'unsave'; inputs: null });
 
 /** Token → its latest pending write. */
 export type Outbox = Record<string, OutboxEntry>;
@@ -49,13 +51,9 @@ export const outboxItem = storage.defineItem<Outbox>('local:outbox', {
 
 /** The entry for a request, replacing `prev` (latest wins) but keeping its unsent Note. */
 export function coalesce(prev: OutboxEntry | undefined, req: WriteRequest, at: { id: string; now: string }): OutboxEntry {
-  const entry: OutboxEntry = {
-    id: at.id,
-    type: req.kind,
-    token: req.token,
-    inputs: req.kind === 'unsave' ? null : req.listing,
-    queuedAt: at.now,
-  };
+  const base = { id: at.id, token: req.token, queuedAt: at.now };
+  const entry: OutboxEntry =
+    req.kind === 'unsave' ? { ...base, type: 'unsave', inputs: null } : { ...base, type: req.kind, inputs: req.listing };
   const note = req.kind === 'note' ? req.note : prev?.note;
   if (note !== undefined) entry.note = note;
   return entry;
@@ -92,12 +90,12 @@ export function savedView(token: string, state: SavedState, outbox: Outbox): Sav
 }
 
 /**
- * The Price change baseline (spec §8.6, slice 09): the pending entry's inputs, else
+ * The Price change baseline (spec §8.6): the pending entry's inputs, else
  * the cached row's recorded price. null when neither has one (e.g. a pending unsave
  * with no row).
  */
 export function baselinePrice(token: string, state: SavedState, outbox: Outbox): PriceInputs | null {
   const entry = outbox[token];
-  if (entry?.inputs) return entry.inputs.price;
+  if (entry && entry.type !== 'unsave') return entry.inputs.price;
   return state.rows[token]?.price ?? null;
 }

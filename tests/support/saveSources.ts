@@ -4,7 +4,7 @@
  * applying the write to the saved state the way the service worker does.
  */
 import { vi } from 'vitest';
-import type { Outbox, WriteRequest } from '@/src/sheet/outbox';
+import { coalesce, type Outbox, type WriteRequest } from '@/src/sheet/outbox';
 import { EMPTY_SAVED_STATE, type SavedState } from '@/src/sheet/savedState';
 import type { WriteOutcome } from '@/src/sheet/writer';
 import type { RowSummary } from '@/src/shared/sheetSchema';
@@ -68,14 +68,7 @@ export function fakeSaves(init: { rows?: RowSummary[]; outbox?: Outbox } = {}) {
     if (out.status === 'queued') {
       outbox.set({
         ...outbox.value,
-        [req.token]: {
-          id: 'x',
-          type: req.kind,
-          token: req.token,
-          inputs: req.kind === 'unsave' ? null : req.listing,
-          ...(req.kind === 'note' ? { note: req.note } : {}),
-          queuedAt: AT,
-        },
+        [req.token]: coalesce(undefined, req, { id: 'x', now: AT }),
       });
     }
     return out;

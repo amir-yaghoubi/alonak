@@ -3,8 +3,9 @@ import type { RowSummary } from '@/src/shared/sheetSchema';
 
 /**
  * The saved-state cache (spec §6 `savedState`, §8.5): the sheet's rows by Listing
- * token, Removed rows included, plus when `list` last filled it. Slice 07 adds the
- * per-token update from `upsert` / `unsave` responses and the 5-minute refresh.
+ * token, Removed rows included, plus when `list` last filled it. The writer also
+ * updates single tokens from `upsert` / `unsave` responses and refreshes it with
+ * `list` when it is older than 5 minutes.
  */
 export interface SavedState {
   /** ISO time of the last successful `list`; null = never loaded for this sheet. */

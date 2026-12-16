@@ -37,7 +37,7 @@ export interface WriterDeps {
   newId?(): string;
   /**
    * Runs after every successful sheet call made through the writer or through a
-   * client from `observe()`. Slice 08 retries a failed `recomputeAll` here.
+   * client from `observe()`, e.g. to retry a failed `recomputeAll`.
    */
   onSuccess?(): void;
 }
@@ -82,7 +82,7 @@ export function createSheetWriter(deps: WriterDeps): SheetWriter {
       return res.ok ? { ok: true, data: res.data.row } : res;
     }
     const settings = await deps.settingsItem.getValue();
-    const row = upsertRow(entry.token, entry.inputs!, settings, entry.note);
+    const row = upsertRow(entry.token, entry.inputs, settings, entry.note);
     const res = await deps.client.call(connection, 'upsert', { row });
     return res.ok ? { ok: true, data: res.data.row } : res;
   }
