@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import SheetConnectionSection from '@/entrypoints/options/SheetConnectionSection.svelte';
 import { checkStoredConnection, connectSheet, type ConnectDeps } from '@/src/sheet/connection';
+import type { SheetConnection } from '@/src/sheet/client';
 import { savedStateItem } from '@/src/sheet/savedState';
 import { sheetConnectionItem } from '@/src/settings/storage';
 import { HEADERS } from '@/src/shared/sheetSchema';
@@ -27,7 +28,7 @@ async function render() {
     target,
     props: {
       connectionItem: sheetConnectionItem,
-      connect: (c) => connectSheet(c, deps),
+      connect: (c: SheetConnection) => connectSheet(c, deps),
       check: () => checkStoredConnection(deps),
     },
   });
