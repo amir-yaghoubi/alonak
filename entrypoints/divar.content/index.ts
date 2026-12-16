@@ -11,7 +11,7 @@ import { fetchFailed, sendMessage, writeFailed } from '@/src/messages';
 import { outboxItem } from '@/src/sheet/outbox';
 import { savedStateItem } from '@/src/sheet/savedState';
 import type { SaveSources } from '@/src/ui/saveControl.svelte';
-import { costSettingsItem } from '@/src/settings/storage';
+import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
 import DetailPanel from '@/src/ui/DetailPanel.svelte';
 import ListBand from '@/src/ui/ListBand.svelte';
 import { ensureCardFont } from '@/src/ui/font';
@@ -67,6 +67,7 @@ const SAVES: SaveSources = {
   savedState: savedStateItem,
   outbox: outboxItem,
   write: (request) => sendMessage({ type: 'sheetWrite', request }).catch(writeFailed),
+  connection: sheetConnectionItem,
 };
 
 const onOpenSettings = () => void sendMessage({ type: 'openCostSettings' }).catch(() => undefined);

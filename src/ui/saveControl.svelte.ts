@@ -5,7 +5,7 @@
  * error or with no sheet connected.
  */
 import type { ParsedListing } from '@/src/divar/types';
-import type { SheetError } from '@/src/sheet/client';
+import type { SheetConnection, SheetError } from '@/src/sheet/client';
 import { savedView, type Outbox, type WriteRequest } from '@/src/sheet/outbox';
 import { EMPTY_SAVED_STATE, type SavedState } from '@/src/sheet/savedState';
 import type { WriteOutcome } from '@/src/sheet/writer';
@@ -20,6 +20,11 @@ export interface SaveSources {
   savedState: Watchable<SavedState>;
   outbox: Watchable<Outbox>;
   write(req: WriteRequest): Promise<WriteOutcome>;
+  /**
+   * The `sheetConnection` item: the comparison line (spec §8.7) is hidden while it
+   * is null. Absent = treated as not connected.
+   */
+  connection?: Watchable<SheetConnection | null>;
 }
 
 /**

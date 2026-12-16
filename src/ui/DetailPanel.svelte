@@ -3,6 +3,7 @@
   import { readable, type Readable } from 'svelte/store';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
+  import ComparisonLine from './ComparisonLine.svelte';
   import { assumptions, detailFigures } from './detailView';
   import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
 
@@ -102,6 +103,10 @@
         <span>هزینهٔ واقعی {figures.term}</span>
         <span class="al-v">{figures.total}</span>
       </div>
+
+      {#if listing && cost}
+        <ComparisonLine {token} price={listing.price} {cost} {saves} />
+      {/if}
 
       <div class="al-sec">
         <h3>جزئیات</h3>
