@@ -1,3 +1,5 @@
+import { createBadge } from '@/src/badge';
+import { createBrokenState, divarBrokenItem } from '@/src/divar/brokenState';
 import { createDetailCache } from '@/src/divar/detailCache';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createDetailFetcher } from '@/src/divar/fetchQueue';
@@ -10,7 +12,13 @@ import { sheetConnectionItem } from '@/src/settings/storage';
 export default defineBackground(() => {
   // One queue for all tabs (spec §4.4). A pause left over from a stopped worker is void.
   void fetchPauseItem.setValue(null);
+  // Red `!` while Divar looks changed (spec §4.5, §9). Other inputs (orange) are set by their features.
+  const badge = createBadge(browser.action);
+  void divarBrokenItem.getValue().then((v) => badge.set({ divarBroken: v !== null }));
+  divarBrokenItem.watch((v) => void badge.set({ divarBroken: v !== null }));
+  const broken = createBrokenState({ store: divarBrokenItem });
   const fetcher = createDetailFetcher({
+    onResult: (token, result, raw) => void broken.recordDetail(token, result, raw?.sample),
     cache: createDetailCache(),
     onPauseChange: (until) => {
       // Cards in every tab watch this to show the Rate-limited state.
@@ -31,6 +39,9 @@ export default defineBackground(() => {
       case 'fetchListing':
         void fetcher.fetchListing(message.token, { useCache: message.useCache }).then(sendResponse);
         return true; // respond asynchronously
+      case 'reportDivarBroken':
+        void broken.raise(message.dependency, { sampleToken: message.token ?? null });
+        return false;
       case 'openCostSettings':
         void browser.runtime.openOptionsPage();
         return false;
