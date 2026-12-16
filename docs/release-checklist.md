@@ -84,7 +84,7 @@ Load the build from step 8's zip, or `.output/chrome-mv3` after `pnpm build`.
 
 ## 5. Change Cost settings; `recomputeAll` updates the rows and `_meta`
 
-- [ ] Change one rate on the settings page (for example the rate of return) and save.
+- [ ] Change one rate on the settings page (for example the dollar rate in 12 months, r12) and save.
   - Expected: about 3 s later, the cost columns of every row change, Removed rows included, and per-m² follows each row's area. Note, timestamps and your own columns are untouched.
 - [ ] Open the `_meta` tab (unhide it).
   - Expected: it was created hidden; it holds the schema version, the seven Cost settings just saved and `lastRecomputeAt`.
