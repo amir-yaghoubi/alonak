@@ -1,0 +1,165 @@
+/**
+ * The Tracking sheet contract (spec §8.1, §8.2), shared by the extension and the
+ * Apps Script build. Everything here is plain data and types: no browser APIs,
+ * no Apps Script APIs, so esbuild can bundle it into Code.gs.
+ *
+ * Header wording may be polished, but only here: columns are addressed by header
+ * name, never by position.
+ */
+import type { CostSettings } from '@/src/cost/model';
+import type { PriceInputs, SentinelKind } from '@/src/divar/types';
+
+/** `major.minor`. A minor difference is accepted; a major difference blocks every call. */
+export const SCHEMA_VERSION = '1.0';
+
+/** One column of the first tab: its key and its Persian header (spec §8.2, in order). */
+export const SHEET_COLUMNS = [
+  { key: 'token', header: 'توکن' },
+  { key: 'title', header: 'آگهی' },
+  { key: 'neighbourhood', header: 'محله' },
+  { key: 'deposit', header: 'ودیعه' },
+  { key: 'rent', header: 'اجاره' },
+  { key: 'area', header: 'متراژ' },
+  { key: 'rooms', header: 'اتاق' },
+  { key: 'yearBuilt', header: 'سال ساخت' },
+  { key: 'floor', header: 'طبقه' },
+  { key: 'elevator', header: 'آسانسور' },
+  { key: 'parking', header: 'پارکینگ' },
+  { key: 'realMonthly', header: 'هزینه واقعی ماهانه' },
+  { key: 'realTotal', header: 'هزینه واقعی کل دوره' },
+  { key: 'realRent', header: 'اجاره واقعی' },
+  { key: 'commission', header: 'کمیسیون' },
+  { key: 'depositErosion', header: 'فرسایش ودیعه' },
+  { key: 'realMonthlyPerM2', header: 'هزینه ماهانه هر متر' },
+  { key: 'convertible', header: 'قابل تبدیل' },
+  { key: 'conversionRate', header: 'نرخ تبدیل' },
+  { key: 'lowEndDeposit', header: 'ودیعه (کم‌ودیعه)' },
+  { key: 'lowEndRent', header: 'اجاره (کم‌ودیعه)' },
+  { key: 'highEndDeposit', header: 'ودیعه (پرودیعه)' },
+  { key: 'highEndRent', header: 'اجاره (پرودیعه)' },
+  { key: 'cheapestEndMonthly', header: 'هزینه ماهانه بهترین تبدیل' },
+  { key: 'note', header: 'یادداشت' },
+  { key: 'savedAt', header: 'ذخیره در' },
+  { key: 'updatedAt', header: 'به‌روزرسانی در' },
+  { key: 'removedAt', header: 'حذف‌شده در' },
+  { key: 'prevDeposit', header: 'ودیعه قبلی' },
+  { key: 'prevRent', header: 'اجاره قبلی' },
+  { key: 'priceChangedAt', header: 'تغییر قیمت در' },
+] as const;
+
+export type ColumnKey = (typeof SHEET_COLUMNS)[number]['key'];
+
+export const HEADERS = Object.fromEntries(SHEET_COLUMNS.map((c) => [c.key, c.header])) as Record<
+  ColumnKey,
+  string
+>;
+
+/** Cell text for a price sentinel in the Deposit / rent cells (spec §8.2). */
+export const SENTINEL_TEXT: Record<SentinelKind, string> = {
+  negotiable: 'توافقی',
+  swap: 'معاوضه',
+  unspecified: 'نامشخص',
+};
+
+/** Boolean cells (elevator, parking, convertible). */
+export const CHECK = '✓';
+export const CROSS = '✗';
+
+/** Hidden tab written only by the script (spec §8.1 `recomputeAll`, §8.3). */
+export const META_SHEET = '_meta';
+
+/**
+ * `_meta` layout: one `key | value` pair per row, column A = key, column B = value,
+ * in this order. The Summary tab reads assumptions with
+ * `VLOOKUP("dollarRateNow", _meta!A:B, 2, FALSE)`. Rates are fractions.
+ */
+export const META_KEYS = [
+  'schemaVersion',
+  'leaseTermMonths',
+  'dollarRateNow',
+  'dollarRate6m',
+  'dollarRate12m',
+  'depositCommissionRate',
+  'rentCommissionRate',
+  'vatRate',
+  'lastRecomputeAt',
+] as const;
+
+export type MetaKey = (typeof META_KEYS)[number];
+
+export interface SchemaVersion {
+  major: number;
+  minor: number;
+}
+
+export function parseSchemaVersion(text: unknown): SchemaVersion | null {
+  if (typeof text !== 'string') return null;
+  const m = /^(\d+)\.(\d+)$/.exec(text.trim());
+  return m ? { major: Number(m[1]), minor: Number(m[2]) } : null;
+}
+
+/** True when both versions parse and their majors are equal. */
+export function sameMajor(a: unknown, b: unknown): boolean {
+  const va = parseSchemaVersion(a);
+  const vb = parseSchemaVersion(b);
+  return va !== null && vb !== null && va.major === vb.major;
+}
+
+// ── Wire contract (spec §8.1) ───────────────────────────────────────────────
+
+/** The recorded price inputs, read back from a row's cells. */
+export type RecordedPrice = PriceInputs;
+
+/** What `list`, `upsert` and `unsave` return for one row. Times are ISO strings. */
+export interface RowSummary {
+  token: string;
+  note: string;
+  updatedAt: string | null;
+  removedAt: string | null;
+  price: RecordedPrice;
+}
+
+export interface SheetMeta {
+  costSettings: CostSettings;
+  lastRecomputeAt: string | null;
+}
+
+export interface PingData {
+  schemaVersion: string;
+  title: string;
+  /** null until the first `recomputeAll` writes `_meta`. */
+  meta: SheetMeta | null;
+}
+
+export interface ListData {
+  rows: RowSummary[];
+}
+
+/**
+ * Action name → its args and its data. Slices 07/08 add `upsert`, `unsave` and
+ * `recomputeAll` here; both the script core and the sheet client are typed off it.
+ */
+export interface SheetActions {
+  ping: { args: Record<string, never>; data: PingData };
+  list: { args: Record<string, never>; data: ListData };
+}
+
+export type ActionName = keyof SheetActions;
+
+export type ErrorCode = 'bad_secret' | 'bad_request' | 'schema_mismatch' | 'internal';
+
+export interface EnvelopeError {
+  code: ErrorCode;
+  message: string;
+  /** Set with `schema_mismatch`: the script's own schema version. */
+  scriptVersion?: string;
+}
+
+export type Envelope<T = unknown> = { ok: true; data: T } | { ok: false; error: EnvelopeError };
+
+/** The POST body, sent as JSON text with `Content-Type: text/plain`. */
+export type RequestBody = {
+  secret: string;
+  action: string;
+  schemaVersion: string;
+} & Record<string, unknown>;
