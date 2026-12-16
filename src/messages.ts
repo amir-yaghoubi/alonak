@@ -17,6 +17,8 @@ export type Message =
   | { type: 'openCostSettings' }
   /** A DOM anchor trigger fired on a Divar page (spec §4.5): raise the broken state. */
   | { type: 'reportDivarBroken'; dependency: DivarDependency; token?: string }
+  /** The page's `window.env.RELEASE_VERSION`, kept for the diagnostic report (spec §7.4). */
+  | { type: 'reportDivarRelease'; release: string }
   /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
   | { type: 'connectSheet'; url: string; secret: string }
   /** Ping the stored connection for the status line; stores nothing. */
@@ -32,6 +34,7 @@ export interface MessageResponses {
   fetchListing: DetailFetchResult;
   openCostSettings: void;
   reportDivarBroken: void;
+  reportDivarRelease: void;
   connectSheet: ConnectOutcome;
   checkSheetConnection: ConnectionStatus;
   sheetWrite: WriteOutcome;

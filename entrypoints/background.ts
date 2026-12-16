@@ -1,5 +1,5 @@
 import { createBadge } from '@/src/badge';
-import { createBrokenState, divarBrokenItem } from '@/src/divar/brokenState';
+import { createBrokenState, divarBrokenItem, divarReleaseItem } from '@/src/divar/brokenState';
 import { createDetailCache } from '@/src/divar/detailCache';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createDetailFetcher } from '@/src/divar/fetchQueue';
@@ -86,6 +86,9 @@ export default defineBackground(() => {
         return true; // respond asynchronously
       case 'reportDivarBroken':
         void broken.raise(message.dependency, { sampleToken: message.token ?? null });
+        return false;
+      case 'reportDivarRelease':
+        void divarReleaseItem.setValue(message.release);
         return false;
       case 'openCostSettings':
         void browser.runtime.openOptionsPage();
