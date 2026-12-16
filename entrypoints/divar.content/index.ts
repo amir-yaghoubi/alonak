@@ -5,7 +5,10 @@ import { shadowUiAnchor, trackAnchor } from '@/src/divar/anchorTracker';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createBandTracker, scrollParent, trackBands, type BandHandle } from '@/src/divar/listCards';
 import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
-import { fetchFailed, sendMessage } from '@/src/messages';
+import { fetchFailed, sendMessage, writeFailed } from '@/src/messages';
+import { outboxItem } from '@/src/sheet/outbox';
+import { savedStateItem } from '@/src/sheet/savedState';
+import type { SaveSources } from '@/src/ui/saveControl.svelte';
 import { costSettingsItem } from '@/src/settings/storage';
 import DetailPanel from '@/src/ui/DetailPanel.svelte';
 import ListBand from '@/src/ui/ListBand.svelte';
@@ -27,6 +30,9 @@ export default defineContentScript({
     const route = async (pathname: string) => {
       const page = detectPage(pathname);
       if (current && samePage(current, page)) return; // e.g. only the query changed
+      // Cards render from the saved-state cache at once; the worker refreshes it
+      // in the background when it is older than 5 minutes (spec §8.5).
+      if (page.kind !== 'other') void sendMessage({ type: 'refreshSavedState' }).catch(() => undefined);
       current = page;
       const mine = ++generation;
       stop?.();
@@ -46,6 +52,15 @@ export default defineContentScript({
   },
 });
 
+/** Save and Note for every card (spec §8.5): the worker does the sheet calls. */
+const SAVES: SaveSources = {
+  savedState: savedStateItem,
+  outbox: outboxItem,
+  write: (request) => sendMessage({ type: 'sheetWrite', request }).catch(writeFailed),
+};
+
+const onOpenSettings = () => void sendMessage({ type: 'openCostSettings' }).catch(() => undefined);
+
 /** Mount the Detail panel under Divar's price rows, following re-renders. */
 async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promise<() => void> {
   const ui = await createShadowRootUi(ctx, {
@@ -60,7 +75,8 @@ async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promi
           token,
           load: (t: string) => sendMessage({ type: 'fetchListing', token: t }).catch(fetchFailed),
           settings: costSettingsItem,
-          onOpenSettings: () => void sendMessage({ type: 'openCostSettings' }),
+          saves: SAVES,
+          onOpenSettings,
         },
       }),
     onRemove: (app) => {
@@ -140,6 +156,8 @@ function mountListBands(ctx: ContentScriptContext): () => void {
             settings: costSettingsItem,
             pause: fetchPauseItem,
             whenVisible: (cb: () => void) => watchVisible(host, cb),
+            saves: SAVES,
+            onOpenSettings,
           },
         }),
       onRemove: (app) => {

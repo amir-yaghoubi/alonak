@@ -1,5 +1,7 @@
 import type { DetailFetchResult } from '@/src/divar/fetchQueue';
 import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
+import type { WriteRequest } from '@/src/sheet/outbox';
+import type { WriteOutcome } from '@/src/sheet/writer';
 
 /**
  * Content script → service worker messages (spec §2 "Message passing").
@@ -13,13 +15,19 @@ export type Message =
   /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
   | { type: 'connectSheet'; url: string; secret: string }
   /** Ping the stored connection for the status line; stores nothing. */
-  | { type: 'checkSheetConnection' };
+  | { type: 'checkSheetConnection' }
+  /** Save, Note or unsave from a card (spec §8.5). Figures are computed in the worker when sent. */
+  | { type: 'sheetWrite'; request: WriteRequest }
+  /** A Divar tab loaded: `list` into `savedState` if it is older than 5 minutes (spec §8.5). */
+  | { type: 'refreshSavedState' };
 
 export interface MessageResponses {
   fetchListing: DetailFetchResult;
   openCostSettings: void;
   connectSheet: ConnectOutcome;
   checkSheetConnection: ConnectionStatus;
+  sheetWrite: WriteOutcome;
+  refreshSavedState: void;
 }
 
 export function sendMessage<M extends Message>(message: M): Promise<MessageResponses[M['type']]> {
@@ -29,4 +37,9 @@ export function sendMessage<M extends Message>(message: M): Promise<MessageRespo
 /** Result for a message the service worker could not answer (e.g. it was restarting). */
 export function fetchFailed(err: unknown): DetailFetchResult {
   return { status: 'failed', reason: `message: ${String(err)}` };
+}
+
+/** Outcome for a write the service worker could not answer: shown as an error, never queued. */
+export function writeFailed(err: unknown): WriteOutcome {
+  return { status: 'error', error: { kind: 'retryable', cause: 'internal', detail: `message: ${String(err)}` } };
 }

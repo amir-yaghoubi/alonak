@@ -3,6 +3,7 @@
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { assumptions, detailFigures } from './detailView';
+  import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
 
   interface SettingsSource {
     getValue(): Promise<StoredCostSettings>;
@@ -15,10 +16,15 @@
     load: (token: string) => Promise<DetailFetchResult>;
     /** The `costSettings` storage item (or a fake). */
     settings: SettingsSource;
+    /** Saved state, outbox and the write message (spec §8.5). */
+    saves: SaveSources;
     onOpenSettings: () => void;
   }
 
-  let { token, load, settings, onOpenSettings }: Props = $props();
+  let { token, load, settings, saves, onOpenSettings }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  const save = new SaveControl(token, saves);
 
   let result = $state<DetailFetchResult | 'loading'>('loading');
   let cost = $state<StoredCostSettings | null>(null);
@@ -32,7 +38,12 @@
     void fetchNow();
     void settings.getValue().then((v) => (cost ??= v));
     // Live refresh (spec §5.5): recompute in place when Cost settings change.
-    return settings.watch((v) => (cost = v));
+    const stopSettings = settings.watch((v) => (cost = v));
+    const stopSaves = save.start();
+    return () => {
+      stopSettings();
+      stopSaves();
+    };
   });
 
   const figures = $derived(
@@ -40,6 +51,12 @@
   );
   const footer = $derived(cost ? assumptions(cost, new Date()) : null);
   const loading = $derived(result === 'loading' || (result.status === 'ok' && !cost));
+
+  const listing = $derived(result !== 'loading' && result.status === 'ok' ? result.listing : null);
+  /** Spec §5.4: disabled while loading or failed; Gone and Broken allow only unsave. */
+  const mode = $derived<SaveMode>(
+    listing && cost ? 'full' : result !== 'loading' && (result.status === 'gone' || result.status === 'broken') ? 'unsave-only' : 'off',
+  );
 
   function openSettings(e: MouseEvent) {
     e.preventDefault();
@@ -110,6 +127,66 @@
           <div class="al-sub">ارقام به میلیون تومان · {figures.convertible.breakEven}</div>
         </div>
       {/if}
+    {/if}
+
+    {#if !loading && (mode !== 'off' || save.view.saved)}
+      <div class="al-sec al-save">
+        <div class="al-save-row">
+          <button
+            type="button"
+            class="al-sbtn"
+            class:al-on={save.view.saved}
+            data-act="save"
+            disabled={!save.canToggle(mode)}
+            aria-pressed={save.view.saved}
+            onclick={() => save.toggle(listing)}
+          >
+            <svg viewBox="0 0 24 24" fill={save.view.saved ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M6 3h12v18l-6-4-6 4z" />
+            </svg>
+            {save.view.saved ? 'ذخیره شده' : 'ذخیره'}
+          </button>
+          <button
+            type="button"
+            class="al-sbtn"
+            data-act="note"
+            disabled={!save.canNote(mode)}
+            aria-expanded={save.editing}
+            onclick={() => (save.editing ? save.closeEditor() : save.openEditor())}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 20h4L19 9l-4-4L4 16z" />
+            </svg>
+            {save.view.note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}
+          </button>
+          {#if save.view.syncing}
+            <span class="al-sync" title="در حال همگام‌سازی"></span>
+          {:else if save.view.pending}
+            <span class="al-sub">در انتظار همگام‌سازی</span>
+          {/if}
+        </div>
+        {#if save.view.saved && save.view.note && !save.editing}
+          <p class="al-note">{save.view.note}</p>
+        {/if}
+        {#if save.message}
+          <div class="al-msg" role="alert">
+            {save.message.kind === 'no-sheet' ? 'اول شیت را وصل کنید' : save.message.text}
+            <a href="#settings" onclick={openSettings}>تنظیمات</a>
+          </div>
+        {/if}
+        {#if save.editing}
+          <div class="al-editor">
+            <!-- svelte-ignore a11y_autofocus -->
+            <textarea bind:value={save.draft} rows="3" placeholder="یادداشت…" aria-label="یادداشت" autofocus></textarea>
+            <div class="al-save-row">
+              <button type="button" class="al-sbtn al-primary" data-act="note-save" onclick={() => save.saveNote(listing)}>
+                ذخیره یادداشت
+              </button>
+              <button type="button" class="al-link" data-act="note-cancel" onclick={() => save.closeEditor()}>انصراف</button>
+            </div>
+          </div>
+        {/if}
+      </div>
     {/if}
 
     {#if footer && !loading}
@@ -219,6 +296,87 @@
   .al-tbl tr.al-best td {
     background: var(--al-soft);
     font-weight: 700;
+  }
+  .al-save-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .al-sbtn {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 5px 12px;
+    border: 1px solid var(--al-line);
+    border-radius: 8px;
+    background: none;
+    color: var(--al-accent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .al-sbtn svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .al-sbtn.al-on {
+    background: var(--al-soft);
+  }
+  .al-sbtn.al-primary {
+    border-color: var(--al-accent);
+    background: var(--al-accent);
+    color: var(--al-bg);
+  }
+  .al-sbtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .al-sync {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: var(--al-accent);
+    animation: al-pulse 1s infinite ease-in-out alternate;
+  }
+  @keyframes al-pulse {
+    to {
+      opacity: 0.3;
+    }
+  }
+  .al-note {
+    margin: 0;
+    font-size: 13px;
+    white-space: pre-wrap;
+    color: var(--al-sub);
+  }
+  .al-msg {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .al-msg a {
+    color: var(--al-accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .al-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .al-editor textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--al-line);
+    border-radius: 6px;
+    background: var(--al-bg);
+    color: var(--al-ink);
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
   }
   .al-foot {
     flex-direction: row;
