@@ -1,11 +1,14 @@
 import '@/src/ui/theme.css';
 import { mount, unmount } from 'svelte';
 import { findDetailAnchor, placeDetailPanel } from '@/src/divar/anchors';
-import { trackAnchor } from '@/src/divar/anchorTracker';
-import { detectPage } from '@/src/divar/pages';
+import { shadowUiAnchor, trackAnchor } from '@/src/divar/anchorTracker';
+import { fetchPauseItem } from '@/src/divar/fetchPause';
+import { createBandTracker, scrollParent, trackBands, type BandHandle } from '@/src/divar/listCards';
+import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
 import { fetchFailed, sendMessage } from '@/src/messages';
 import { costSettingsItem } from '@/src/settings/storage';
 import DetailPanel from '@/src/ui/DetailPanel.svelte';
+import ListBand from '@/src/ui/ListBand.svelte';
 import { ensureCardFont } from '@/src/ui/font';
 import { followDivarTheme } from '@/src/ui/theme';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
@@ -17,28 +20,34 @@ export default defineContentScript({
   async main(ctx) {
     void ensureCardFont();
     let stop: (() => void) | null = null;
+    let current: PageKind | null = null;
     let generation = 0;
 
     // Page kind is re-detected on every SPA navigation (spec §4.1).
-    const route = async () => {
+    const route = async (pathname: string) => {
+      const page = detectPage(pathname);
+      if (current && samePage(current, page)) return; // e.g. only the query changed
+      current = page;
       const mine = ++generation;
       stop?.();
       stop = null;
-      const page = detectPage(location.pathname);
-      if (page.kind !== 'detail') return; // List pages: slice 03.
-      const cleanup = await mountDetailPanel(ctx, page.token);
+      let cleanup: () => void;
+      if (page.kind === 'detail') cleanup = await mountDetailPanel(ctx, page.token);
+      else if (page.kind === 'list') cleanup = mountListBands(ctx);
+      else return;
       if (mine === generation) stop = cleanup;
       else cleanup();
     };
 
-    ctx.addEventListener(window, 'wxt:locationchange', () => void route());
-    await route();
+    // WXT fires this from the Navigation API's `navigate` event, before `location`
+    // changes: route on the event's URL, never on `location`.
+    ctx.addEventListener(window, 'wxt:locationchange', (e) => void route(e.newUrl.pathname));
+    await route(location.pathname);
   },
 });
 
 /** Mount the Detail panel under Divar's price rows, following re-renders. */
 async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promise<() => void> {
-  let mounted = false;
   const ui = await createShadowRootUi(ctx, {
     name: 'alonak-detail',
     position: 'inline',
@@ -60,24 +69,107 @@ async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promi
   });
 
   const stopTheme = followDivarTheme(ui.shadowHost);
-  const stopTracking = trackAnchor(document.body, {
-    find: () => findDetailAnchor(document),
-    host: () => (mounted && ui.shadowHost.isConnected ? ui.shadowHost : null),
-    mount: () => {
-      ui.mount();
-      mounted = true;
-    },
-    move: (anchor, host) => placeDetailPanel(anchor, host),
-    unmount: () => {
-      ui.remove();
-      mounted = false;
-    },
-  });
+  const stopTracking = trackAnchor(
+    document.body,
+    shadowUiAnchor(ui, () => findDetailAnchor(document), placeDetailPanel),
+  );
   // The anchor fallback marker and the "Detail page" broken state come in slice 05.
 
   return () => {
     stopTracking();
     stopTheme();
     ui.remove();
+  };
+}
+
+/**
+ * One band per Listing card on a List page (spec §4.6, §5.2). Bands fetch only
+ * once they come within about one screen of the viewport (spec §4.4).
+ */
+function mountListBands(ctx: ContentScriptContext): () => void {
+  // One IntersectionObserver per scroll root, with a margin of about one screen (spec §4.4).
+  const onVisible = new Map<Element, () => void>();
+  const observers = new Map<Element | null, IntersectionObserver>();
+  const observerFor = (root: Element | null) => {
+    let io = observers.get(root);
+    if (!io) {
+      io = new IntersectionObserver(
+        (entries, self) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            self.unobserve(e.target);
+            const cb = onVisible.get(e.target);
+            onVisible.delete(e.target);
+            cb?.();
+          }
+        },
+        { root, rootMargin: '100% 0px' },
+      );
+      observers.set(root, io);
+    }
+    return io;
+  };
+  const watchVisible = (host: Element, cb: () => void) => {
+    onVisible.set(host, cb);
+    observerFor(host.isConnected ? scrollParent(host) : null).observe(host);
+  };
+  const unwatchVisible = (host: Element) => {
+    onVisible.delete(host);
+    for (const io of observers.values()) io.unobserve(host);
+  };
+
+  const mountBand = (token: string): BandHandle => {
+    // A light-DOM wrapper the tracker can place synchronously; the shadow UI loads into it.
+    const host = document.createElement('div');
+    host.dataset.alonakBand = token;
+    host.style.cssText = 'display:block;inline-size:100%;flex-basis:100%;grid-column:1/-1;';
+    let destroyed = false;
+    let cleanup: (() => void) | null = null;
+
+    void createShadowRootUi(ctx, {
+      name: 'alonak-band',
+      position: 'inline',
+      anchor: host,
+      append: 'first',
+      onMount: (container) =>
+        mount(ListBand, {
+          target: container,
+          props: {
+            token,
+            load: (t: string) => sendMessage({ type: 'fetchListing', token: t, useCache: true }).catch(fetchFailed),
+            settings: costSettingsItem,
+            pause: fetchPauseItem,
+            whenVisible: (cb: () => void) => watchVisible(host, cb),
+          },
+        }),
+      onRemove: (app) => {
+        if (app) void unmount(app);
+      },
+    }).then((ui) => {
+      if (destroyed) return;
+      ui.mount();
+      const stopTheme = followDivarTheme(ui.shadowHost);
+      cleanup = () => {
+        stopTheme();
+        ui.remove();
+      };
+    });
+
+    return {
+      host,
+      destroy() {
+        destroyed = true;
+        unwatchVisible(host);
+        cleanup?.();
+        host.remove();
+      },
+    };
+  };
+
+  const stopTracking = trackBands(document.body, createBandTracker({ mount: mountBand }));
+  // The "List page" broken state (no listing links 10 s after settling) comes in slice 05.
+  return () => {
+    stopTracking();
+    for (const io of observers.values()) io.disconnect();
   };
 }

@@ -1,6 +1,6 @@
 import { compareConvertible } from '@/src/cost/convertible';
 import { computeRealCost, perSquareMetre, type Split } from '@/src/cost/model';
-import type { ParsedListing, SentinelKind } from '@/src/divar/types';
+import type { ParsedListing, PriceInputs, SentinelKind } from '@/src/divar/types';
 import { formatDollars, formatMillions, toPersianDigits } from '@/src/format/persian';
 import { describeDollarStamp } from '@/src/settings/stamp';
 import type { StoredCostSettings } from '@/src/settings/storage';
@@ -62,12 +62,18 @@ export interface Assumptions {
   stale: boolean;
 }
 
+/** Why a Listing has no Real cost: `اجاره توافقی`, `ودیعه معاوضه`, … (spec §5.4 Price sentinel). */
+export function sentinelReason(price: PriceInputs): string {
+  const { sentinel } = price;
+  if (!sentinel) return 'قیمت نامشخص';
+  return `${sentinel.field === 'deposit' ? 'ودیعه' : 'اجاره'} ${SENTINEL_WORD[sentinel.kind]}`;
+}
+
 /** What the Detail panel shows for a parsed Listing at the given Cost settings (spec §5.3). */
 export function detailFigures(listing: ParsedListing, s: StoredCostSettings): DetailFigures | DetailSentinel {
-  const { deposit, rent, sentinel } = listing.price;
-  if (sentinel || deposit === null || rent === null) {
-    const field = sentinel?.field === 'deposit' ? 'ودیعه' : 'اجاره';
-    return { kind: 'sentinel', reason: sentinel ? `${field} ${SENTINEL_WORD[sentinel.kind]}` : 'قیمت نامشخص' };
+  const { deposit, rent } = listing.price;
+  if (deposit === null || rent === null || listing.price.sentinel) {
+    return { kind: 'sentinel', reason: sentinelReason(listing.price) };
   }
   const c = computeRealCost(s, { deposit, rent });
   const perM2 = perSquareMetre(c.realMonthly, listing.area?.value ?? null);

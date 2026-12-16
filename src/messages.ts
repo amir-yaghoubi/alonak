@@ -7,7 +7,8 @@ import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
  * uses the same channel for the sheet: only the service worker calls the script.
  */
 export type Message =
-  | { type: 'fetchListing'; token: string }
+  /** `useCache`: List pages read the 30-minute detail cache; Detail pages always refetch (spec §4.4). */
+  | { type: 'fetchListing'; token: string; useCache?: boolean }
   | { type: 'openCostSettings' }
   /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
   | { type: 'connectSheet'; url: string; secret: string }

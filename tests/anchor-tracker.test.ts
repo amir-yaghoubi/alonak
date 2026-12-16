@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { syncAnchor } from '@/src/divar/anchorTracker';
+import { shadowUiAnchor, syncAnchor } from '@/src/divar/anchorTracker';
 
 function setup() {
   document.body.innerHTML = '<div id="list"><p id="a">anchor</p><p id="b">next</p></div>';
@@ -49,5 +49,55 @@ describe('syncAnchor', () => {
     document.getElementById('a')!.remove();
     syncAnchor(o);
     expect(o.unmount).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('shadowUiAnchor (WXT UI kept after a moving anchor)', () => {
+  /** Mimics WXT's createShadowRootUi: `mount()` runs onMount again without removing the old app. */
+  function fakeUi() {
+    const shadowHost = document.createElement('alonak-detail');
+    const ui = {
+      shadowHost,
+      apps: 0,
+      // WXT places the host through the `anchor` / `append` options, then runs onMount.
+      mount: vi.fn(() => {
+        document.getElementById('a')!.after(shadowHost);
+        ui.apps++;
+      }),
+      remove: vi.fn(() => {
+        ui.apps = 0;
+        shadowHost.remove();
+      }),
+    };
+    return ui;
+  }
+
+  it('re-attaches a host Divar detached instead of mounting a second panel', () => {
+    document.body.innerHTML = '<div id="list"><p id="a">anchor</p></div>';
+    const ui = fakeUi();
+    const o = shadowUiAnchor(ui, () => document.getElementById('a'), (anchor, host) => anchor.after(host));
+    syncAnchor(o);
+    expect(ui.shadowHost.isConnected).toBe(true);
+    // Divar re-renders the price group: anchor and our host are dropped, a new anchor appears.
+    document.getElementById('list')!.innerHTML = '<p id="a">anchor</p>';
+    expect(ui.shadowHost.isConnected).toBe(false);
+    syncAnchor(o);
+    expect(ui.mount).toHaveBeenCalledTimes(1);
+    expect(ui.apps).toBe(1);
+    expect(document.getElementById('a')!.nextElementSibling).toBe(ui.shadowHost);
+  });
+
+  it('unmounts when the anchor is gone and mounts again when it returns', () => {
+    document.body.innerHTML = '<div id="list"><p id="a">anchor</p></div>';
+    const ui = fakeUi();
+    const o = shadowUiAnchor(ui, () => document.getElementById('a'), (anchor, host) => anchor.after(host));
+    syncAnchor(o);
+    document.getElementById('list')!.innerHTML = '';
+    syncAnchor(o);
+    expect(ui.remove).toHaveBeenCalledTimes(1);
+    document.getElementById('list')!.innerHTML = '<p id="a">anchor</p>';
+    syncAnchor(o);
+    expect(ui.mount).toHaveBeenCalledTimes(2);
+    expect(ui.apps).toBe(1);
   });
 });
