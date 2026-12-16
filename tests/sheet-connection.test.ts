@@ -4,12 +4,12 @@ import {
   checkStoredConnection,
   connectSheet,
   statusFromError,
-  statusLine,
   validateExecUrl,
   type ConnectDeps,
 } from '@/src/sheet/connection';
 import { EMPTY_SAVED_STATE, savedStateItem } from '@/src/sheet/savedState';
 import { sheetConnectionItem } from '@/src/settings/storage';
+import { statusLine } from '@/src/ui/sheetText';
 import { HEADERS, SCHEMA_VERSION } from '@/src/shared/sheetSchema';
 import { createSheetHarness, EXEC_URL, type SheetHarness } from './support/sheetHarness';
 
@@ -44,8 +44,8 @@ describe('statusLine', () => {
     expect(connected.text).toContain('«خانه»');
     expect(connected.text).toContain('۱٫۰');
     expect(statusLine({ kind: 'misconfigured', detail: '' }).text).toContain('استقرار');
-    expect(statusLine({ kind: 'bad-secret' }).text).toBe('رمز اشتباه است.');
-    const mismatch = statusLine({ kind: 'schema-mismatch', scriptVersion: '2.0' });
+    expect(statusLine({ kind: 'bad_secret' }).text).toBe('رمز شیت اشتباه است.');
+    const mismatch = statusLine({ kind: 'schema_mismatch', scriptVersion: '2.0' });
     expect(mismatch.text).toContain('۲٫۰');
     expect(mismatch.link).toBeDefined();
     expect(statusLine({ kind: 'unreachable', detail: 'x' }).tone).toBe('error');
@@ -54,9 +54,9 @@ describe('statusLine', () => {
   it('maps every SheetError', () => {
     expect(statusFromError({ kind: 'misconfigured', detail: 'd' })).toEqual({ kind: 'misconfigured', detail: 'd' });
     expect(statusFromError({ kind: 'bad_request', detail: 'd' })).toEqual({ kind: 'misconfigured', detail: 'd' });
-    expect(statusFromError({ kind: 'bad_secret', detail: 'd' })).toEqual({ kind: 'bad-secret' });
+    expect(statusFromError({ kind: 'bad_secret', detail: 'd' })).toEqual({ kind: 'bad_secret' });
     expect(statusFromError({ kind: 'schema_mismatch', scriptVersion: null, detail: 'd' })).toEqual({
-      kind: 'schema-mismatch',
+      kind: 'schema_mismatch',
       scriptVersion: null,
     });
     expect(statusFromError({ kind: 'retryable', cause: 'internal', detail: 'd' })).toEqual({
@@ -98,7 +98,7 @@ describe('connectSheet (contract)', () => {
 
     const out = await connectSheet({ ...h.connection, secret: 'wrong' }, deps(h));
 
-    expect(out).toEqual({ status: { kind: 'bad-secret' }, listed: null });
+    expect(out).toEqual({ status: { kind: 'bad_secret' }, listed: null });
     expect(await sheetConnectionItem.getValue()).toEqual(previous);
     expect((await savedStateItem.getValue()).fetchedAt).toBe('2026-01-01T00:00:00.000Z');
   });
@@ -116,11 +116,11 @@ describe('connectSheet (contract)', () => {
     expect((await connectSheet(h.connection, deps(h))).status.kind).toBe('unreachable');
   });
 
-  it('a script of another major is schema-mismatch', async () => {
+  it('a script of another major is schema_mismatch', async () => {
     const h = createSheetHarness();
     h.env.schemaVersion = '2.0';
     expect((await connectSheet(h.connection, deps(h))).status).toEqual({
-      kind: 'schema-mismatch',
+      kind: 'schema_mismatch',
       scriptVersion: '2.0',
     });
     expect(await sheetConnectionItem.getValue()).toBeNull();

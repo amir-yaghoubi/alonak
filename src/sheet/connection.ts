@@ -3,8 +3,7 @@
  * and the settings page's status line. Runs in the service worker; the settings
  * page reaches it through the `connectSheet` / `checkSheetConnection` messages.
  */
-import { toPersianDigits } from '@/src/format/persian';
-import { SCHEMA_VERSION, type SheetMeta } from '@/src/shared/sheetSchema';
+import type { SheetMeta } from '@/src/shared/sheetSchema';
 import type { StorageItem } from '@/src/shared/storageItem';
 import type { SheetClient, SheetConnection, SheetError } from './client';
 import { EMPTY_SAVED_STATE, savedStateFromList, type SavedState } from './savedState';
@@ -19,23 +18,27 @@ export const SCRIPT_UPDATE_URL = `${SETUP_GUIDE_URL}#update-the-script`;
 
 const EXEC_URL = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
-export function validateExecUrl(text: string): { ok: true; url: string } | { ok: false; error: string } {
+/** Why a pasted `/exec` URL is refused: nothing entered, or not a web-app `/exec` URL. */
+export type ExecUrlError = 'empty' | 'shape';
+
+export function validateExecUrl(text: string): { ok: true; url: string } | { ok: false; error: ExecUrlError } {
   const url = text.trim();
-  if (url === '') return { ok: false, error: 'آدرس /exec را وارد کنید.' };
-  if (!EXEC_URL.test(url)) {
-    return { ok: false, error: 'آدرس باید به شکل https://script.google.com/macros/s/…/exec باشد.' };
-  }
+  if (url === '') return { ok: false, error: 'empty' };
+  if (!EXEC_URL.test(url)) return { ok: false, error: 'shape' };
   return { ok: true, url };
 }
 
-/** Every status-line variant (spec §7.3), plus `testing` while a ping runs. */
+/**
+ * Every status-line variant (spec §7.3), plus `testing` while a ping runs. Error
+ * kinds keep the `SheetError` spelling. The words are in `src/ui/sheetText.ts`.
+ */
 export type ConnectionStatus =
   | { kind: 'not-configured' }
   | { kind: 'testing' }
   | { kind: 'connected'; schemaVersion: string; title: string }
   | { kind: 'misconfigured'; detail: string }
-  | { kind: 'bad-secret' }
-  | { kind: 'schema-mismatch'; scriptVersion: string | null }
+  | { kind: 'bad_secret' }
+  | { kind: 'schema_mismatch'; scriptVersion: string | null }
   | { kind: 'unreachable'; detail: string };
 
 export function statusFromError(error: SheetError): ConnectionStatus {
@@ -44,49 +47,11 @@ export function statusFromError(error: SheetError): ConnectionStatus {
     case 'bad_request':
       return { kind: 'misconfigured', detail: error.detail };
     case 'bad_secret':
-      return { kind: 'bad-secret' };
+      return { kind: 'bad_secret' };
     case 'schema_mismatch':
-      return { kind: 'schema-mismatch', scriptVersion: error.scriptVersion };
+      return { kind: 'schema_mismatch', scriptVersion: error.scriptVersion };
     case 'retryable':
       return { kind: 'unreachable', detail: error.detail };
-  }
-}
-
-export interface StatusLine {
-  tone: 'neutral' | 'busy' | 'ok' | 'error';
-  text: string;
-  link?: { href: string; text: string };
-}
-
-export function statusLine(status: ConnectionStatus): StatusLine {
-  switch (status.kind) {
-    case 'not-configured':
-      return { tone: 'neutral', text: 'شیتی وصل نیست. آدرس و رمز را وارد کنید و «تست اتصال» را بزنید.' };
-    case 'testing':
-      return { tone: 'busy', text: 'در حال تست اتصال…' };
-    case 'connected':
-      return {
-        tone: 'ok',
-        text: `وصل است به «${status.title}» (نسخهٔ شیت ${toPersianDigits(status.schemaVersion)})`,
-      };
-    case 'misconfigured':
-      return {
-        tone: 'error',
-        text: 'استقرار اسکریپت درست تنظیم نشده: پاسخ JSON نبود. در Deploy، گزینه‌های Execute as: Me و Who has access: Anyone را بررسی کنید.',
-      };
-    case 'bad-secret':
-      return { tone: 'error', text: 'رمز اشتباه است.' };
-    case 'schema-mismatch': {
-      const theirs = status.scriptVersion ? toPersianDigits(status.scriptVersion) : 'نامعلوم';
-      const ours = toPersianDigits(SCHEMA_VERSION);
-      return {
-        tone: 'error',
-        text: `نسخهٔ اسکریپت شیت (${theirs}) با افزونه (${ours}) نمی‌خواند. اسکریپت شیت را به‌روز کنید.`,
-        link: { href: SCRIPT_UPDATE_URL, text: 'دریافت اسکریپت تازه' },
-      };
-    }
-    case 'unreachable':
-      return { tone: 'error', text: 'به اسکریپت شیت نرسیدیم. اینترنت را بررسی کنید و دوباره تلاش کنید.' };
   }
 }
 

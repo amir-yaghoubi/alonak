@@ -88,7 +88,7 @@ describe('SheetConnectionSection', () => {
     type('url', EXEC_URL);
     type('secret', 'nope');
     await submit();
-    expect(status()).toBe('رمز اشتباه است.');
+    expect(status()).toBe('رمز شیت اشتباه است.');
     expect(await sheetConnectionItem.getValue()).toBeNull();
   });
 
@@ -98,7 +98,7 @@ describe('SheetConnectionSection', () => {
     type('secret', h.connection.secret);
     h.fail('login-html');
     await submit();
-    expect(status()).toContain('استقرار اسکریپت درست تنظیم نشده');
+    expect(status()).toContain('استقرار اسکریپت شیت درست تنظیم نشده');
   });
 
   it('a schema major mismatch links to the new script', async () => {
