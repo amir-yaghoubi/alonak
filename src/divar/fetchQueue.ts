@@ -1,7 +1,12 @@
+import type { DetailCache } from './detailCache';
 import { parseListing } from './parseListing';
 import type { ParsedListing } from './types';
 
 export const DETAIL_API = 'https://api.divar.ir/v8/posts-v2/web/';
+
+/** First pause after a 429; each consecutive 429 doubles it (spec §4.4). */
+export const BACKOFF_START_MS = 30_000;
+export const BACKOFF_MAX_MS = 5 * 60_000;
 
 /** What a card learns from one detail fetch (spec §4.4, §5.4). */
 export type DetailFetchResult =
@@ -9,7 +14,7 @@ export type DetailFetchResult =
   | { status: 'not-rental'; category: string }
   /** 404 / 410: the Listing is no longer on Divar. */
   | { status: 'gone' }
-  /** Network error, 5xx (and, until the 429 backoff lands, 429): retryable. */
+  /** Network error or 5xx: retryable. (A 429 never reaches a card: the queue pauses and retries.) */
   | { status: 'failed'; reason: string }
   /** Other 4xx, non-JSON, or an unexpected shape. */
   | { status: 'broken'; reason: string };
@@ -18,59 +23,120 @@ export interface DetailFetcherOptions {
   fetch?: typeof fetch;
   /** Requests in flight at once, across all tabs. */
   concurrency?: number;
+  /** The List page cache. Without it nothing is cached. */
+  cache?: DetailCache;
+  /** Called with the epoch ms the queue resumes at when a 429 pauses it, and with null on resume. */
+  onPauseChange?: (until: number | null) => void;
+  /** Every result fetched from Divar (not cache hits), e.g. for the broken-state counters. */
+  onResult?: (token: string, result: DetailFetchResult) => void;
+}
+
+export interface FetchListingOptions {
+  /** List pages: serve a Listing fetched less than 30 minutes ago. Detail pages always refetch. */
+  useCache?: boolean;
 }
 
 export interface DetailFetcher {
-  fetchListing(token: string): Promise<DetailFetchResult>;
+  fetchListing(token: string, options?: FetchListingOptions): Promise<DetailFetchResult>;
+  /** Epoch ms the 429 pause ends at, or null when the queue runs. */
+  pausedUntil(): number | null;
+}
+
+type Attempt = DetailFetchResult | { status: 'rate-limited'; retryAfterMs: number | null };
+
+interface Job {
+  token: string;
+  resolve: (r: DetailFetchResult) => void;
 }
 
 /**
- * One queue for all tabs: concurrency-limited and de-duplicated per token while
- * a request is in flight. No cache: Detail pages always refetch (spec §4.4).
- * The List page cache, 429 backoff and broken-state counters come in later slices.
+ * One queue for all tabs (spec §4.4): concurrency-limited, de-duplicated per token,
+ * paused as a whole by a 429 with exponential backoff that honours `Retry-After`.
+ * Cleanly parsed Listings go to the cache; broken and failed results never do.
  */
 export function createDetailFetcher(options: DetailFetcherOptions = {}): DetailFetcher {
   const fetchFn = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const concurrency = options.concurrency ?? 3;
+  const { cache, onPauseChange, onResult } = options;
   const inFlight = new Map<string, Promise<DetailFetchResult>>();
-  const waiting: (() => void)[] = [];
+  const queue: Job[] = [];
   let active = 0;
+  let pausedUntil: number | null = null;
+  /** Consecutive pauses without a success in between. */
+  let strikes = 0;
 
-  async function slot(): Promise<void> {
-    if (active < concurrency) {
+  function pump(): void {
+    while (pausedUntil === null && active < concurrency && queue.length) {
+      const job = queue.shift()!;
       active++;
-      return;
+      void attempt(fetchFn, job.token).then((r) => settle(job, r));
     }
-    await new Promise<void>((resolve) => waiting.push(resolve));
   }
 
-  function release(): void {
-    const next = waiting.shift();
-    if (next) next();
-    else active--;
+  function settle(job: Job, r: Attempt): void {
+    active--;
+    if (r.status === 'rate-limited') {
+      queue.unshift(job); // retried first once the queue resumes
+      pause(r.retryAfterMs);
+    } else {
+      strikes = 0;
+      onResult?.(job.token, r);
+      // Resolve once the Listing is cached, so a card mounted next reads it from there.
+      const stored = r.status === 'ok' && cache ? cache.set(job.token, r.listing).catch(() => {}) : null;
+      if (stored) void stored.then(() => job.resolve(r));
+      else job.resolve(r);
+    }
+    pump();
   }
 
-  async function run(token: string): Promise<DetailFetchResult> {
-    await slot();
-    try {
-      return await fetchOnce(fetchFn, token);
-    } finally {
-      release();
+  function pause(retryAfterMs: number | null): void {
+    // 429s from requests that were already in flight belong to the same pause.
+    if (pausedUntil !== null) return;
+    const backoff = Math.min(BACKOFF_START_MS * 2 ** strikes, BACKOFF_MAX_MS);
+    strikes++;
+    const ms = Math.max(backoff, retryAfterMs ?? 0);
+    pausedUntil = Date.now() + ms;
+    onPauseChange?.(pausedUntil);
+    setTimeout(() => {
+      pausedUntil = null;
+      onPauseChange?.(null);
+      pump();
+    }, ms);
+  }
+
+  async function load(token: string, useCache: boolean): Promise<DetailFetchResult> {
+    if (useCache && cache) {
+      const listing = await cache.get(token).catch(() => null);
+      if (listing) return { status: 'ok', listing };
     }
+    return new Promise((resolve) => {
+      queue.push({ token, resolve });
+      pump();
+    });
   }
 
   return {
-    fetchListing(token) {
+    fetchListing(token, { useCache = false } = {}) {
       const existing = inFlight.get(token);
       if (existing) return existing;
-      const p = run(token).finally(() => inFlight.delete(token));
+      const p = load(token, useCache).finally(() => inFlight.delete(token));
       inFlight.set(token, p);
       return p;
     },
+    pausedUntil: () => pausedUntil,
   };
 }
 
-async function fetchOnce(fetchFn: typeof fetch, token: string): Promise<DetailFetchResult> {
+/** `Retry-After` as delta-seconds or an HTTP date, in ms from now; null when absent or invalid. */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | null {
+  if (!value) return null;
+  const v = value.trim();
+  if (/^\d+$/.test(v)) return Number(v) * 1000;
+  const at = Date.parse(v);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
+}
+
+async function attempt(fetchFn: typeof fetch, token: string): Promise<Attempt> {
   let res: Response;
   try {
     res = await fetchFn(DETAIL_API + encodeURIComponent(token), {
@@ -80,8 +146,9 @@ async function fetchOnce(fetchFn: typeof fetch, token: string): Promise<DetailFe
   } catch (err) {
     return { status: 'failed', reason: `network: ${String(err)}` };
   }
+  if (res.status === 429) return { status: 'rate-limited', retryAfterMs: parseRetryAfter(res.headers.get('retry-after')) };
   if (res.status === 404 || res.status === 410) return { status: 'gone' };
-  if (res.status === 429 || res.status >= 500) return { status: 'failed', reason: `HTTP ${res.status}` };
+  if (res.status >= 500) return { status: 'failed', reason: `HTTP ${res.status}` };
   if (!res.ok) return { status: 'broken', reason: `HTTP ${res.status}` };
 
   let body: unknown;
