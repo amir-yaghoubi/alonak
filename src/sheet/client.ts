@@ -42,6 +42,11 @@ export type SheetError =
 
 export type SheetResult<T> = { ok: true; data: T } | { ok: false; error: SheetError };
 
+/** A failure inside the extension itself (a thrown error, a lost message), as a retryable `internal` error. */
+export function internalError(err: unknown, context?: string): SheetError {
+  return { kind: 'retryable', cause: 'internal', detail: context ? `${context}: ${String(err)}` : String(err) };
+}
+
 export function isRetryable(error: SheetError): boolean {
   return error.kind === 'retryable';
 }

@@ -96,7 +96,7 @@ export function createSheetWriter(deps: WriterDeps): SheetWriter {
     await deps.savedStateItem.setValue({ ...state, rows });
   }
 
-  /** Remove the token's entry, but only the version that was sent. */
+  /** Remove the token's entry, but only the version that was sent (or folded into what was sent). */
   async function settle(entry: OutboxEntry): Promise<void> {
     const outbox = await deps.outboxItem.getValue();
     if (outbox[entry.token]?.id !== entry.id) return;
@@ -114,11 +114,9 @@ export function createSheetWriter(deps: WriterDeps): SheetWriter {
       const res = await send(connection, entry);
       if (res.ok) {
         await applyRow(req.token, res.data);
-        if (outbox[req.token]) {
-          const next = { ...(await deps.outboxItem.getValue()) };
-          delete next[req.token];
-          await deps.outboxItem.setValue(next);
-        }
+        // The pending entry was folded into what was sent: it is synced too.
+        const folded = outbox[req.token];
+        if (folded) await settle(folded);
         void succeeded();
         return { status: 'synced' } as const;
       }

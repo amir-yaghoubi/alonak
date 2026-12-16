@@ -4,7 +4,7 @@ import { createDetailCache } from '@/src/divar/detailCache';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
 import { createDetailFetcher } from '@/src/divar/fetchQueue';
 import type { Message } from '@/src/messages';
-import { createSheetClient, fetchTransport } from '@/src/sheet/client';
+import { createSheetClient, fetchTransport, internalError } from '@/src/sheet/client';
 import { checkStoredConnection, connectSheet, statusFromError, type ConnectDeps } from '@/src/sheet/connection';
 import { outboxItem } from '@/src/sheet/outbox';
 import { watchOutboxRetry } from '@/src/sheet/outboxRetry';
@@ -92,21 +92,18 @@ export default defineBackground(() => {
         return false;
       case 'connectSheet':
         void connectSheet({ url: message.url, secret: message.secret }, sheet)
-          .catch((err) => ({ status: statusFromError({ kind: 'retryable', cause: 'internal', detail: String(err) }), listed: null }))
+          .catch((err) => ({ status: statusFromError(internalError(err)), listed: null }))
           .then(sendResponse);
         return true;
       case 'checkSheetConnection':
         void checkStoredConnection(sheet)
-          .catch((err) => statusFromError({ kind: 'retryable', cause: 'internal', detail: String(err) }))
+          .catch((err) => statusFromError(internalError(err)))
           .then(sendResponse);
         return true;
       case 'sheetWrite':
         void writer
           .write(message.request)
-          .catch((err) => ({
-            status: 'error' as const,
-            error: { kind: 'retryable' as const, cause: 'internal' as const, detail: String(err) },
-          }))
+          .catch((err) => ({ status: 'error' as const, error: internalError(err) }))
           .then(sendResponse);
         return true;
       case 'retryRecompute':
