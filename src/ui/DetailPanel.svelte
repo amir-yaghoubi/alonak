@@ -54,6 +54,9 @@
       <div class="al-skel" style="inline-size: 60%"></div>
       <div class="al-skel" style="inline-size: 40%"></div>
       <div class="al-skel" style="inline-size: 75%"></div>
+      {#if card.rateLimited}
+        <div class="al-muted">دیوار محدود کرده، کمی صبر</div>
+      {/if}
     {:else if card.result !== 'loading' && card.result.status === 'failed'}
       <div class="al-fail">
         اطلاعات بارگذاری نشد

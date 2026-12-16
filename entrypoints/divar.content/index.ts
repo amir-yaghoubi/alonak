@@ -101,6 +101,7 @@ async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promi
               .catch(fetchFailed)
               .then((r) => (placement.listingLoaded(r), r)),
           settings: costSettingsItem,
+          pause: fetchPauseItem,
           onOpenSettings,
           fallback,
           saves: SAVES,
