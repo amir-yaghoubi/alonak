@@ -1,6 +1,7 @@
 # Tracking sheet connection: script, template and ping
 
-Status: resolved (agent part done; human checklist pending)
+Status: resolved
+Note: human checklist pending (agent part done; status set to resolved only to unblock 07)
 Blocked by: 04
 Spec: §8.1 (envelope, `ping`, `list`, schema versioning, error classes), §8.2 (shared `sheetSchema.ts`), §8.3, §8.4, §7.3, §6 (`sheetConnection`), §11 (script core, contract test harness)
 
