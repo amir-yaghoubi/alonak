@@ -336,8 +336,7 @@ function upsertCell(key: UpsertKey, value: unknown, token: string): Cell {
 /**
  * `upsert` (spec §8.1): find the row by token or append one; write only the keys
  * present in `row` (an absent key keeps its cell); set `updatedAt`, `savedAt` on
- * first insert, and clear `removedAt`.
- * Slice 09 adds the price-history shift here, before the Deposit/rent cells change.
+ * first insert, and clear `removedAt`. Price history: see `shiftPriceHistory`.
  */
 function upsert(args: Record<string, unknown>, ctx: ActionContext): { row: RowSummary } {
   const row = args.row;
@@ -357,11 +356,39 @@ function upsert(args: Record<string, unknown>, ctx: ActionContext): { row: RowSu
     r = table.appendRow();
     table.set(r, 'token', token);
   }
+  const before = splitCells(table, r);
   for (const [key, value] of cells) table.set(r, key, value);
+  shiftPriceHistory(table, r, before, now);
   if (isEmpty(table.get(r, 'savedAt'))) table.set(r, 'savedAt', now);
   table.set(r, 'updatedAt', now);
   if (!isEmpty(table.get(r, 'removedAt'))) table.set(r, 'removedAt', '');
   return { row: rowSummary(table, r) };
+}
+
+/** A row's advertised split as stored: the Deposit and rent cells (numbers or sentinel text). */
+function splitCells(table: SheetTable, row: number): [Cell, Cell] {
+  return [table.get(row, 'deposit'), table.get(row, 'rent')];
+}
+
+/** One price cell for comparison: the number when it reads as one, else its trimmed text. */
+function priceKey(v: Cell): string {
+  const n = cellNumber(v);
+  return n !== null ? `n:${n}` : `t:${cellText(v).trim()}`;
+}
+
+/**
+ * Price history (spec §8.1, §8.6): when an upsert changes the advertised split or
+ * the sentinel, copy the old Deposit and rent into `ودیعه قبلی` / `اجاره قبلی` and
+ * stamp `تغییر قیمت در`. One level only; range ends are not tracked. A row with no
+ * recorded split yet (a first insert) has no history to keep.
+ */
+function shiftPriceHistory(table: SheetTable, row: number, before: [Cell, Cell], now: Date): void {
+  if (isEmpty(before[0]) && isEmpty(before[1])) return;
+  const after = splitCells(table, row);
+  if (priceKey(before[0]) === priceKey(after[0]) && priceKey(before[1]) === priceKey(after[1])) return;
+  table.set(row, 'prevDeposit', before[0]);
+  table.set(row, 'prevRent', before[1]);
+  table.set(row, 'priceChangedAt', now);
 }
 
 /** `unsave` (spec §8.1): set `removedAt`; keep the row. No row = a no-op success. */
