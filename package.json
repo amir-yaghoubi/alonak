@@ -1,0 +1,36 @@
+{
+  "name": "alonak",
+  "description": "آلونک: هزینهٔ واقعی اجاره در دیوار",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "compile": "tsc --noEmit",
+    "typecheck": "wxt prepare && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "fixtures:capture": "tsx scripts/fixtures-capture.ts",
+    "postinstall": "wxt prepare && simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "if [ -d node_modules ]; then pnpm typecheck && pnpm test; else echo \"pre-commit: no node_modules here, skipping typecheck and tests\"; fi"
+  },
+  "packageManager": "pnpm@11.20.0",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@wxt-dev/module-svelte": "^2.0.5",
+    "happy-dom": "^21.0.4",
+    "simple-git-hooks": "^2.14.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "@wxt-dev/storage": "^1.4.0"
+  }
+}

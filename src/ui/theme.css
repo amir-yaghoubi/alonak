@@ -1,0 +1,39 @@
+/*
+ * Info card theme (spec §5.1): Alonak's own teal accent, Vazirmatn, px not rem,
+ * legible in Divar's light and dark themes. Loaded into each card's shadow root
+ * by WXT (cssInjectionMode: 'ui'). Divar marks its theme on <html data-theme>; the
+ * content script mirrors it onto each card's shadow host (src/ui/theme.ts).
+ */
+.al-root {
+  --al-bg: #ffffff;
+  --al-ink: #134e4a;
+  --al-sub: #4b6b67;
+  --al-accent: #0f766e;
+  --al-line: #b7ddd8;
+  --al-rule: #e3eeec;
+  --al-skel-a: #e6efee;
+  --al-skel-b: #f4f8f7;
+
+  box-sizing: border-box;
+  direction: rtl;
+  text-align: start;
+  font-family: 'Alonak Vazirmatn', Vazirmatn, Tahoma, sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.al-root *,
+.al-root *::before,
+.al-root *::after {
+  box-sizing: border-box;
+}
+
+:host([data-theme='dark']) .al-root {
+  --al-bg: #182322;
+  --al-ink: #d5efeb;
+  --al-sub: #9cbfba;
+  --al-accent: #5fd4c4;
+  --al-line: #2c5a55;
+  --al-rule: #26403d;
+  --al-skel-a: #22322f;
+  --al-skel-b: #2c403d;
+}
