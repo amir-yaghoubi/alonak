@@ -175,3 +175,90 @@ describe('unsave (spec §8.1)', () => {
     });
   });
 });
+
+describe('upsert price history (spec §8.1 "Price history", §8.6)', () => {
+  const SAVED = { token: 'AaBb12', deposit: 500_000_000, rent: 20_000_000, note: 'n' };
+
+  it('a first insert records no history', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    expect(cell(store, 'AaBb12', 'prevDeposit')).toBe('');
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe('');
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toBe('');
+  });
+
+  it('a changed split copies the old Deposit and rent and stamps the change; the Note is untouched', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T2), { action: 'upsert', row: { token: 'AaBb12', deposit: 400_000_000, rent: 25_000_000 } });
+    expect(cell(store, 'AaBb12', 'deposit')).toBe(400_000_000);
+    expect(cell(store, 'AaBb12', 'prevDeposit')).toBe(500_000_000);
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe(20_000_000);
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toEqual(T2);
+    expect(cell(store, 'AaBb12', 'note')).toBe('n');
+  });
+
+  it('an unchanged split (a Note save, a re-save) keeps the history as it was', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T1), { action: 'upsert', row: { ...SAVED, rent: 22_000_000 } });
+    const before = store.writes;
+    call(env(store, T2), { action: 'upsert', row: { ...SAVED, rent: 22_000_000, note: 'm' } });
+    expect(store.writes).toBe(before + 1);
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe(20_000_000);
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toEqual(T1);
+  });
+
+  it('a row without deposit/rent keys never shifts', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T2), { action: 'upsert', row: { token: 'AaBb12', note: 'x', realMonthly: 1 } });
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toBe('');
+  });
+
+  it('keeps one level only: a second change overwrites the previous values', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T1), { action: 'upsert', row: { ...SAVED, rent: 22_000_000 } });
+    call(env(store, T2), { action: 'upsert', row: { ...SAVED, rent: 24_000_000 } });
+    expect(cell(store, 'AaBb12', 'prevDeposit')).toBe(500_000_000);
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe(22_000_000);
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toEqual(T2);
+  });
+
+  it('a sentinel appearing or disappearing is a change; sentinel text is copied as text', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T1), { action: 'upsert', row: { ...SAVED, rent: 'توافقی' } });
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe(20_000_000);
+    call(env(store, T2), { action: 'upsert', row: { ...SAVED, rent: 21_000_000 } });
+    expect(cell(store, 'AaBb12', 'prevRent')).toBe('توافقی');
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toEqual(T2);
+  });
+
+  it('the same amount as text or number is not a change', () => {
+    const store = createMemoryStore({
+      main: [
+        [HEADERS.token, HEADERS.deposit, HEADERS.rent],
+        ['AaBb12', '500000000', '20000000'],
+      ],
+    });
+    call(env(store, T2), { action: 'upsert', row: SAVED });
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toBe('');
+  });
+
+  it('a range-end change alone records no history (split only)', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: { ...SAVED, lowEndDeposit: 100, lowEndRent: 30 } });
+    call(env(store, T2), { action: 'upsert', row: { ...SAVED, lowEndDeposit: 200, lowEndRent: 25 } });
+    expect(cell(store, 'AaBb12', 'priceChangedAt')).toBe('');
+  });
+
+  it('re-saving a Removed listing at a new price shifts too', () => {
+    const store = createMemoryStore();
+    call(env(store, T1), { action: 'upsert', row: SAVED });
+    call(env(store, T1), { action: 'unsave', token: 'AaBb12' });
+    call(env(store, T2), { action: 'upsert', row: { ...SAVED, deposit: 450_000_000 } });
+    expect(cell(store, 'AaBb12', 'prevDeposit')).toBe(500_000_000);
+  });
+});

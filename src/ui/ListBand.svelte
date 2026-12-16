@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
+  import { priceChangeView } from '@/src/sheet/priceChange';
   import { bandFigures } from './bandView';
   import { SaveControl, type SaveMode, type SaveSources } from './saveControl.svelte';
 
@@ -68,6 +69,10 @@
     listing && cost ? 'full' : result !== 'loading' && (result.status === 'gone' || result.status === 'broken') ? 'unsave-only' : 'off',
   );
 
+  /** Spec §8.6: the Price change chip; never for Gone, Broken or a card without data. */
+  const changed = $derived(listing && cost ? save.priceChange(listing.price) : null);
+  const changeTip = $derived(changed && cost ? priceChangeView(changed, cost).tooltip : '');
+
   function openSettings(e: MouseEvent) {
     e.preventDefault();
     onOpenSettings();
@@ -102,6 +107,17 @@
             <span class="al-sub">در ماه</span>
             {#if figures.perM2}<span class="al-sub">· {figures.perM2} / م²</span>{/if}
             {#if figures.hint}<span class="al-hint">{figures.hint}</span>{/if}
+          {/if}
+          {#if changed}
+            <button
+              type="button"
+              class="al-changed"
+              data-act="price-refresh"
+              title={`${changeTip} · برای به‌روزرسانی در شیت کلیک کنید`}
+              onclick={() => save.refresh(listing)}
+            >
+              قیمت تغییر کرده
+            </button>
           {/if}
         </div>
         <div class="al-fields">
@@ -230,6 +246,17 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--al-accent);
+  }
+  .al-changed {
+    padding: 0 8px;
+    border: 1px solid var(--al-amber);
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--al-amber);
+    cursor: pointer;
   }
   .al-fields {
     display: flex;
