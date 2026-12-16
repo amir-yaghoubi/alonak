@@ -1,8 +1,14 @@
 <script lang="ts">
-  import { costSettingsItem } from '@/src/settings/storage';
+  import { sendMessage } from '@/src/messages';
+  import type { SheetConnection } from '@/src/sheet/client';
+  import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
   import CostSettingsSection from './CostSettingsSection.svelte';
   import DivarStatusSection from './DivarStatusSection.svelte';
   import SheetConnectionSection from './SheetConnectionSection.svelte';
+
+  // Only the service worker calls the sheet script (spec §8.1).
+  const connectSheet = (c: SheetConnection) => sendMessage({ type: 'connectSheet', ...c });
+  const checkSheet = () => sendMessage({ type: 'checkSheetConnection' });
 </script>
 
 <main>
@@ -11,7 +17,7 @@
     <h1>تنظیمات</h1>
   </header>
   <CostSettingsSection item={costSettingsItem} />
-  <SheetConnectionSection />
+  <SheetConnectionSection connectionItem={sheetConnectionItem} connect={connectSheet} check={checkSheet} />
   <DivarStatusSection />
 </main>
 
