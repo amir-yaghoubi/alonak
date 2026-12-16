@@ -4,7 +4,10 @@ import type { DetailFetchResult } from '@/src/divar/fetchQueue';
  * Content script → service worker messages (spec §2 "Message passing").
  * Content scripts never call Divar's API or the sheet directly.
  */
-export type Message = { type: 'fetchListing'; token: string } | { type: 'openCostSettings' };
+export type Message =
+  /** `useCache`: List pages read the 30-minute detail cache; Detail pages always refetch (spec §4.4). */
+  | { type: 'fetchListing'; token: string; useCache?: boolean }
+  | { type: 'openCostSettings' };
 
 export interface MessageResponses {
   fetchListing: DetailFetchResult;
