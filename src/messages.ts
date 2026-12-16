@@ -1,14 +1,24 @@
 import type { DetailFetchResult } from '@/src/divar/fetchQueue';
+import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
 
 /**
  * Content script → service worker messages (spec §2 "Message passing").
- * Content scripts never call Divar's API or the sheet directly.
+ * Content scripts never call Divar's API or the sheet directly. The settings page
+ * uses the same channel for the sheet: only the service worker calls the script.
  */
-export type Message = { type: 'fetchListing'; token: string } | { type: 'openCostSettings' };
+export type Message =
+  | { type: 'fetchListing'; token: string }
+  | { type: 'openCostSettings' }
+  /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
+  | { type: 'connectSheet'; url: string; secret: string }
+  /** Ping the stored connection for the status line; stores nothing. */
+  | { type: 'checkSheetConnection' };
 
 export interface MessageResponses {
   fetchListing: DetailFetchResult;
   openCostSettings: void;
+  connectSheet: ConnectOutcome;
+  checkSheetConnection: ConnectionStatus;
 }
 
 export function sendMessage<M extends Message>(message: M): Promise<MessageResponses[M['type']]> {

@@ -1,5 +1,6 @@
 import { storage } from 'wxt/utils/storage';
 import type { CostSettings } from '@/src/cost/model';
+import type { SheetConnection } from '@/src/sheet/client';
 import { DEFAULT_COST_SETTINGS, DEFAULTS_DATE } from './defaults';
 
 /** Stored Cost settings: the model inputs plus when the Dollar rate scenario was last edited. */
@@ -29,4 +30,19 @@ export const costSettingsItem = storage.defineItem<StoredCostSettings>('sync:cos
   fallback: COST_SETTINGS_FALLBACK,
   version: COST_SETTINGS_VERSION,
   migrations: COST_SETTINGS_MIGRATIONS,
+});
+
+/** Schema version of `sheetConnection`; same migration pattern as `costSettings`. */
+export const SHEET_CONNECTION_VERSION = 1;
+export const SHEET_CONNECTION_MIGRATIONS: Record<number, (old: any) => SheetConnection | null> = {};
+
+/**
+ * `sheetConnection` in storage.sync (spec §6, §7.3): the `/exec` URL and the
+ * secret, or null when no sheet is connected. Written only after `ping` succeeds
+ * (`src/sheet/connection.ts`).
+ */
+export const sheetConnectionItem = storage.defineItem<SheetConnection | null>('sync:sheetConnection', {
+  fallback: null,
+  version: SHEET_CONNECTION_VERSION,
+  migrations: SHEET_CONNECTION_MIGRATIONS,
 });
