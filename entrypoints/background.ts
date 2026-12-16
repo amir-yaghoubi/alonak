@@ -8,6 +8,13 @@ import { createSheetClient, fetchTransport } from '@/src/sheet/client';
 import { checkStoredConnection, connectSheet, statusFromError, type ConnectDeps } from '@/src/sheet/connection';
 import { outboxItem } from '@/src/sheet/outbox';
 import { watchOutboxRetry } from '@/src/sheet/outboxRetry';
+import {
+  createRecomputer,
+  recomputeFailureItem,
+  watchCostSettings,
+  watchRecomputeFailure,
+  type Recomputer,
+} from '@/src/sheet/recompute';
 import { savedStateItem } from '@/src/sheet/savedState';
 import { createSheetWriter } from '@/src/sheet/writer';
 import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
@@ -32,6 +39,8 @@ export default defineBackground(() => {
   // The only caller of the Tracking sheet script (spec §8.1).
   const client = createSheetClient(fetchTransport());
   // Saves, Notes and unsaves, the outbox and the saved-state refresh (spec §8.5).
+  // Built after the writer, which retries it on success.
+  let recompute: Recomputer;
   const writer = createSheetWriter({
     client,
     connectionItem: sheetConnectionItem,
@@ -39,14 +48,29 @@ export default defineBackground(() => {
     savedStateItem,
     outboxItem,
     now: () => new Date(),
-    // Slice 08: retry a failed recomputeAll once after the next successful call (onSuccess).
+    // A failed recomputeAll is retried once after the next successful sheet call (spec §7.5).
+    onSuccess: () => void recompute.retryIfFailed(),
   });
+  const observed = writer.observe(client);
+  // Recompute the sheet's cost columns after a Cost settings save (spec §7.5).
+  recompute = createRecomputer({
+    client: observed,
+    connectionItem: sheetConnectionItem,
+    settingsItem: costSettingsItem,
+    savedStateItem,
+    failureItem: recomputeFailureItem,
+    now: () => new Date(),
+  });
+  watchCostSettings(costSettingsItem, () => recompute.schedule());
+  watchRecomputeFailure(recomputeFailureItem, (on) => void badge.setOrangeInput('recomputeFailure', on));
   const sheet: ConnectDeps = {
     // Any successful sheet call, connecting included, retries the outbox.
-    client: writer.observe(client),
+    client: observed,
     connectionItem: sheetConnectionItem,
     savedStateItem,
     now: () => new Date(),
+    // The stale-sheet check (spec §7.3).
+    afterConnect: (meta) => recompute.recomputeIfStale(meta),
   };
   watchOutboxRetry({
     outboxItem,
@@ -83,6 +107,12 @@ export default defineBackground(() => {
             status: 'error' as const,
             error: { kind: 'retryable' as const, cause: 'internal' as const, detail: String(err) },
           }))
+          .then(sendResponse);
+        return true;
+      case 'retryRecompute':
+        void recompute
+          .run()
+          .catch(() => 'failed' as const)
           .then(sendResponse);
         return true;
       case 'refreshSavedState':

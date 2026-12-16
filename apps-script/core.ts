@@ -11,6 +11,7 @@
  */
 import {
   CHECK,
+  COST_SETTING_KEYS,
   CROSS,
   HEADERS,
   META_KEYS,
@@ -272,15 +273,6 @@ export function rowSummary(table: SheetTable, row: number): RowSummary {
   };
 }
 
-const COST_KEYS: (keyof CostSettings)[] = [
-  'leaseTermMonths',
-  'dollarRateNow',
-  'dollarRate6m',
-  'dollarRate12m',
-  'depositCommissionRate',
-  'rentCommissionRate',
-  'vatRate',
-];
 
 /** The `_meta` snapshot (layout: `META_KEYS`), or null when absent or incomplete. */
 export function readMeta(values: Cell[][] | null): SheetMeta | null {
@@ -288,7 +280,7 @@ export function readMeta(values: Cell[][] | null): SheetMeta | null {
   const byKey = new Map<string, Cell>();
   for (const [k, v] of values) if (k !== undefined) byKey.set(String(k).trim(), v ?? '');
   const costSettings = {} as CostSettings;
-  for (const k of COST_KEYS) {
+  for (const k of COST_SETTING_KEYS) {
     const n = cellNumber(byKey.get(k));
     if (n === null) return null;
     costSettings[k] = n;
@@ -378,7 +370,7 @@ function unsave(args: Record<string, unknown>, ctx: ActionContext): { row: RowSu
 function costSettingsArg(v: unknown): CostSettings {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new BadRequest('costSettings must be an object');
   const out = {} as CostSettings;
-  for (const k of COST_KEYS) {
+  for (const k of COST_SETTING_KEYS) {
     const n = (v as Record<string, unknown>)[k];
     if (typeof n !== 'number' || !isFinite(n)) throw new BadRequest(`costSettings.${k} must be a finite number`);
     out[k] = n;

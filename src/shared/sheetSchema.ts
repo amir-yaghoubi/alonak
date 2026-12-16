@@ -87,6 +87,29 @@ export const META_KEYS = [
 
 export type MetaKey = (typeof META_KEYS)[number];
 
+/** The Cost settings `_meta` keeps a snapshot of (spec §8.1 `recomputeAll`). */
+export const COST_SETTING_KEYS = [
+  'leaseTermMonths',
+  'dollarRateNow',
+  'dollarRate6m',
+  'dollarRate12m',
+  'depositCommissionRate',
+  'rentCommissionRate',
+  'vatRate',
+] as const satisfies readonly (keyof CostSettings & MetaKey)[];
+
+/** Only the model inputs of a settings object (drops e.g. `dollarEditedAt`). */
+export function metaSnapshot(s: CostSettings): CostSettings {
+  const out = {} as CostSettings;
+  for (const k of COST_SETTING_KEYS) out[k] = s[k];
+  return out;
+}
+
+/** True when every snapshotted model input is equal. */
+export function sameCostSettings(a: CostSettings, b: CostSettings): boolean {
+  return COST_SETTING_KEYS.every((k) => a[k] === b[k]);
+}
+
 export interface SchemaVersion {
   major: number;
   minor: number;

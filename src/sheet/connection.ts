@@ -4,7 +4,7 @@
  * page reaches it through the `connectSheet` / `checkSheetConnection` messages.
  */
 import { toPersianDigits } from '@/src/format/persian';
-import { SCHEMA_VERSION } from '@/src/shared/sheetSchema';
+import { SCHEMA_VERSION, type SheetMeta } from '@/src/shared/sheetSchema';
 import type { SheetClient, SheetConnection, SheetError } from './client';
 import { EMPTY_SAVED_STATE, savedStateFromList, type SavedState } from './savedState';
 
@@ -99,6 +99,11 @@ export interface ConnectDeps {
   connectionItem: Item<SheetConnection | null>;
   savedStateItem: Item<SavedState>;
   now(): Date;
+  /**
+   * After `list` reloaded `savedState`: the stale-sheet check (spec §7.3), given
+   * `ping`'s `_meta` snapshot. Its failure never fails the connection.
+   */
+  afterConnect?(meta: SheetMeta | null): Promise<void>;
 }
 
 export interface ConnectOutcome {
@@ -109,7 +114,7 @@ export interface ConnectOutcome {
 
 /**
  * `تست اتصال`: ping; only on success store the connection, clear `savedState`
- * and reload it with `list`. Switching sheets migrates nothing.
+ * and reload it with `list`, then run the stale-sheet check. Switching sheets migrates nothing.
  */
 export async function connectSheet(connection: SheetConnection, deps: ConnectDeps): Promise<ConnectOutcome> {
   const ping = await deps.client.call(connection, 'ping', {});
@@ -119,12 +124,11 @@ export async function connectSheet(connection: SheetConnection, deps: ConnectDep
   await deps.savedStateItem.setValue(EMPTY_SAVED_STATE);
   const status: ConnectionStatus = { kind: 'connected', schemaVersion: ping.data.schemaVersion, title: ping.data.title };
 
-  // Slice 08 hooks in here: compare ping.data.meta?.costSettings with the current
-  // Cost settings and run recomputeAll when they differ (spec §7.3).
-
   const list = await deps.client.call(connection, 'list', {});
   if (!list.ok) return { status, listed: null };
   await deps.savedStateItem.setValue(savedStateFromList(list.data.rows, deps.now()));
+  // Recompute needs the rows, so the stale-sheet check runs after `list`.
+  await deps.afterConnect?.(ping.data.meta).catch(() => undefined);
   return { status, listed: list.data.rows.length };
 }
 
