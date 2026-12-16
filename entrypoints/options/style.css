@@ -1,0 +1,54 @@
+/* Settings page base styles: RTL, Vazirmatn, Alonak's teal accent, light and dark. */
+@font-face {
+  font-family: 'Alonak Vazirmatn';
+  src: url('/fonts/Vazirmatn-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f7faf9;
+  --ink: #134e4a;
+  --sub: #4b6b67;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --line: #b7ddd8;
+  --field: #ffffff;
+  --error: #b91c1c;
+  --amber: #b45309;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111a19;
+    --ink: #d5efeb;
+    --sub: #9cbfba;
+    --accent: #5fd4c4;
+    --on-accent: #0b2a27;
+    --line: #2c5a55;
+    --field: #182322;
+    --error: #f87171;
+    --amber: #fbbf24;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Alonak Vazirmatn', Vazirmatn, Tahoma, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+section .help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+}

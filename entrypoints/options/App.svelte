@@ -1,47 +1,40 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { costSettingsItem, type StoredCostSettings } from '@/src/settings/storage';
-  import { formatGrouped, toPersianDigits } from '@/src/format/persian';
-
-  // Placeholder settings page: the Cost settings form arrives in slice 04.
-  let settings = $state<StoredCostSettings | null>(null);
-
-  onMount(() => {
-    void costSettingsItem.getValue().then((v) => (settings = v));
-    return costSettingsItem.watch((v) => (settings = v));
-  });
-
-  const pct = (fraction: number) => `${toPersianDigits(String(Math.round(fraction * 10000) / 100))}٪`;
+  import { costSettingsItem } from '@/src/settings/storage';
+  import CostSettingsSection from './CostSettingsSection.svelte';
+  import DivarStatusSection from './DivarStatusSection.svelte';
+  import SheetConnectionSection from './SheetConnectionSection.svelte';
 </script>
 
-<main dir="rtl">
-  <h1>تنظیمات آلونک</h1>
-  <p>فرم تنظیمات هزینه به‌زودی اضافه می‌شود. مقادیر فعلی:</p>
-  {#if settings}
-    <dl>
-      <dt>مدت اجاره</dt><dd>{toPersianDigits(settings.leaseTermMonths)} ماه</dd>
-      <dt>دلار امروز</dt><dd>{formatGrouped(settings.dollarRateNow)} تومان</dd>
-      <dt>دلار ۶ ماه بعد</dt><dd>{formatGrouped(settings.dollarRate6m)} تومان</dd>
-      <dt>دلار ۱۲ ماه بعد</dt><dd>{formatGrouped(settings.dollarRate12m)} تومان</dd>
-      <dt>کمیسیون ودیعه</dt><dd>{pct(settings.depositCommissionRate)}</dd>
-      <dt>کمیسیون اجاره</dt><dd>{pct(settings.rentCommissionRate)}</dd>
-      <dt>مالیات بر ارزش افزوده</dt><dd>{pct(settings.vatRate)}</dd>
-    </dl>
-  {/if}
+<main>
+  <header>
+    <span class="mark">آلونک</span>
+    <h1>تنظیمات</h1>
+  </header>
+  <CostSettingsSection item={costSettingsItem} />
+  <SheetConnectionSection />
+  <DivarStatusSection />
 </main>
 
 <style>
   main {
-    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-inline-size: 720px;
     margin: 32px auto;
-    font-family: Vazirmatn, Tahoma, sans-serif;
+    padding-inline: 16px;
   }
-  dl {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 6px 16px;
+  header {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
   }
-  dd {
+  h1 {
     margin: 0;
+    font-size: 22px;
+  }
+  .mark {
+    font-weight: 800;
+    color: var(--accent);
   }
 </style>
