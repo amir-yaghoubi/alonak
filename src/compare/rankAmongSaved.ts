@@ -81,12 +81,17 @@ export function rankAmongSaved(
  * The Detail panel line (spec §8.7):
  * `رتبه N از M ذخیره‌شده · X میلیون گران‌تر از ارزان‌ترین`, or
  * `ارزان‌ترین از M ذخیره‌شده · X میلیون ارزان‌تر از دومی`, with `(با تبدیل)` appended.
+ * An unsaved Listing dearer than every Saved one would rank M + 1, so it reads
+ * `گران‌تر از همهٔ M ذخیره‌شده · …` instead of `رتبه M+1 از M`.
  */
 export function comparisonText(r: SavedRank): string {
   const m = toPersianDigits(r.total);
   const gap = formatMillions(r.gap);
-  const line = r.cheapest
-    ? `ارزان‌ترین از ${m} ذخیره‌شده · ${gap} ارزان‌تر از دومی`
-    : `رتبه ${toPersianDigits(r.rank)} از ${m} ذخیره‌شده · ${gap} گران‌تر از ارزان‌ترین`;
+  const position = r.cheapest
+    ? `ارزان‌ترین از ${m} ذخیره‌شده`
+    : r.rank > r.total
+      ? `گران‌تر از همهٔ ${m} ذخیره‌شده`
+      : `رتبه ${toPersianDigits(r.rank)} از ${m} ذخیره‌شده`;
+  const line = `${position} · ${gap} ${r.cheapest ? 'ارزان‌تر از دومی' : 'گران‌تر از ارزان‌ترین'}`;
   return r.converted ? `${line} (با تبدیل)` : line;
 }
