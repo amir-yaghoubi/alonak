@@ -4,16 +4,18 @@
  * `adapter.ts` implements the store with SpreadsheetApp; `memoryStore.ts` with an
  * in-memory array for tests and the contract harness.
  *
- * Adding an action (slices 07/08): add its types to `SheetActions` in
+ * Adding an action: add its types to `SheetActions` in
  * `src/shared/sheetSchema.ts`, then a handler to `ACTIONS` below. Handlers mutate
  * the `SheetTable` (only the cells they `set` are written back) and may call
  * `ctx.store.writeMeta`. Every action already runs under the script lock.
  */
 import {
   CHECK,
+  COST_SETTING_KEYS,
   CROSS,
   HEADERS,
   META_KEYS,
+  RECOMPUTE_KEYS,
   SCHEMA_VERSION,
   SENTINEL_TEXT,
   SCRIPT_KEYS,
@@ -31,7 +33,7 @@ import {
   type SheetMeta,
   type UpsertKey,
 } from '../src/shared/sheetSchema';
-import type { CostSettings } from '../src/cost/model';
+import { perSquareMetre, type CostSettings } from '../src/cost/model';
 import type { PriceSentinel, SentinelKind } from '../src/divar/types';
 
 /** A cell value as `Range.getValues()` returns it ('' for empty). */
@@ -271,15 +273,6 @@ export function rowSummary(table: SheetTable, row: number): RowSummary {
   };
 }
 
-const COST_KEYS: (keyof CostSettings)[] = [
-  'leaseTermMonths',
-  'dollarRateNow',
-  'dollarRate6m',
-  'dollarRate12m',
-  'depositCommissionRate',
-  'rentCommissionRate',
-  'vatRate',
-];
 
 /** The `_meta` snapshot (layout: `META_KEYS`), or null when absent or incomplete. */
 export function readMeta(values: Cell[][] | null): SheetMeta | null {
@@ -287,7 +280,7 @@ export function readMeta(values: Cell[][] | null): SheetMeta | null {
   const byKey = new Map<string, Cell>();
   for (const [k, v] of values) if (k !== undefined) byKey.set(String(k).trim(), v ?? '');
   const costSettings = {} as CostSettings;
-  for (const k of COST_KEYS) {
+  for (const k of COST_SETTING_KEYS) {
     const n = cellNumber(byKey.get(k));
     if (n === null) return null;
     costSettings[k] = n;
@@ -400,6 +393,67 @@ function unsave(args: Record<string, unknown>, ctx: ActionContext): { row: RowSu
   return { row: rowSummary(ctx.table, r) };
 }
 
+/** Cost settings from `recomputeAll`'s args: the `_meta` keys only, each a finite number. */
+function costSettingsArg(v: unknown): CostSettings {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new BadRequest('costSettings must be an object');
+  const out = {} as CostSettings;
+  for (const k of COST_SETTING_KEYS) {
+    const n = (v as Record<string, unknown>)[k];
+    if (typeof n !== 'number' || !isFinite(n)) throw new BadRequest(`costSettings.${k} must be a finite number`);
+    out[k] = n;
+  }
+  return out;
+}
+
+const RECOMPUTE_KEY_SET = new Set<string>(RECOMPUTE_KEYS);
+
+/**
+ * `recomputeAll` (spec §8.1): write the cost columns of each listed token,
+ * Removed rows included, then `_meta`. Tokens with no row are skipped. Every
+ * argument is checked before anything is written.
+ */
+function recomputeAll(args: Record<string, unknown>, ctx: ActionContext): { updated: number } {
+  const costSettings = costSettingsArg(args.costSettings);
+  if (!Array.isArray(args.rows)) throw new BadRequest('rows must be an array');
+  const rows = args.rows.map((item: unknown) => {
+    if (typeof item !== 'object' || item === null) throw new BadRequest('each row must be an object');
+    const { token, figures } = item as Record<string, unknown>;
+    if (typeof figures !== 'object' || figures === null || Array.isArray(figures)) {
+      throw new BadRequest('figures must be an object');
+    }
+    const cells: [ColumnKey, Cell][] = [];
+    for (const key of Object.keys(figures)) {
+      if (!RECOMPUTE_KEY_SET.has(key)) throw new BadRequest(`figure key not writable: ${key}`);
+      const value = (figures as Record<string, unknown>)[key];
+      if (value !== null && (typeof value !== 'number' || !isFinite(value))) {
+        throw new BadRequest(`${key} must be a finite number or null`);
+      }
+      cells.push([key as ColumnKey, value === null ? '' : value]);
+    }
+    return { token: tokenArg(token), cells };
+  });
+
+  const { table } = ctx;
+  const rowByToken = new Map<string, number>();
+  for (const r of table.tokenRows()) {
+    const t = String(table.get(r, 'token')).trim();
+    if (!rowByToken.has(t)) rowByToken.set(t, r);
+  }
+  let updated = 0;
+  for (const { token, cells } of rows) {
+    const r = rowByToken.get(token);
+    if (r === undefined) continue;
+    for (const [key, value] of cells) table.set(r, key, value);
+    // `savedState` has no area: per-m² comes from the row's own area cell.
+    const monthly = cellNumber(table.get(r, 'realMonthly'));
+    const perM2 = monthly === null ? null : perSquareMetre(monthly, cellNumber(table.get(r, 'area')));
+    table.set(r, 'realMonthlyPerM2', perM2 === null ? '' : Math.round(perM2));
+    updated++;
+  }
+  ctx.store.writeMeta(metaRows(costSettings, ctx.schemaVersion, ctx.now.toISOString()));
+  return { updated };
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────
 
 type Handlers = {
@@ -415,6 +469,7 @@ export const ACTIONS: Handlers = {
   list: (_args, ctx) => ({ rows: ctx.table.tokenRows().map((r) => rowSummary(ctx.table, r)) }),
   upsert,
   unsave,
+  recomputeAll,
 };
 
 function fail(code: ErrorCode, message: string, extra: Partial<EnvelopeError> = {}): Envelope<never> {

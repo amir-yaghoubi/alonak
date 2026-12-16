@@ -87,6 +87,29 @@ export const META_KEYS = [
 
 export type MetaKey = (typeof META_KEYS)[number];
 
+/** The Cost settings `_meta` keeps a snapshot of (spec §8.1 `recomputeAll`). */
+export const COST_SETTING_KEYS = [
+  'leaseTermMonths',
+  'dollarRateNow',
+  'dollarRate6m',
+  'dollarRate12m',
+  'depositCommissionRate',
+  'rentCommissionRate',
+  'vatRate',
+] as const satisfies readonly (keyof CostSettings & MetaKey)[];
+
+/** Only the model inputs of a settings object (drops e.g. `dollarEditedAt`). */
+export function metaSnapshot(s: CostSettings): CostSettings {
+  const out = {} as CostSettings;
+  for (const k of COST_SETTING_KEYS) out[k] = s[k];
+  return out;
+}
+
+/** True when every snapshotted model input is equal. */
+export function sameCostSettings(a: CostSettings, b: CostSettings): boolean {
+  return COST_SETTING_KEYS.every((k) => a[k] === b[k]);
+}
+
 export interface SchemaVersion {
   major: number;
   minor: number;
@@ -164,8 +187,33 @@ export interface RowData {
 }
 
 /**
- * Action name → its args and its data. Slice 08 adds `recomputeAll` here; both
- * the script core and the sheet client are typed off it.
+ * The cost columns the extension sends in `recomputeAll` (spec §8.1). The
+ * per-m² column is not sent: `savedState` has no area, so the script derives it
+ * from the row's own area cell and `realMonthly`.
+ */
+export const RECOMPUTE_KEYS = [
+  'realMonthly',
+  'realTotal',
+  'realRent',
+  'commission',
+  'depositErosion',
+  'cheapestEndMonthly',
+] as const satisfies readonly ColumnKey[];
+
+export type RecomputeKey = (typeof RECOMPUTE_KEYS)[number];
+
+/** Whole toman per cost column; null empties the cell (a sentinel). */
+export type RecomputeFigures = Record<RecomputeKey, number | null>;
+
+export interface RecomputeAllArgs {
+  /** The Cost settings the figures were computed with; written to `_meta`. */
+  costSettings: CostSettings;
+  rows: { token: string; figures: RecomputeFigures }[];
+}
+
+/**
+ * Action name → its args and its data. Both the script core and the sheet client
+ * are typed off it.
  */
 export interface SheetActions {
   ping: { args: Record<string, never>; data: PingData };
@@ -174,6 +222,8 @@ export interface SheetActions {
   upsert: { args: { row: UpsertRow }; data: RowData };
   /** Mark the row Removed; `row` is null when the token has no row (a no-op success). */
   unsave: { args: { token: string }; data: { row: RowSummary | null } };
+  /** Rewrite the cost columns of the listed tokens (Removed rows included) and `_meta`. */
+  recomputeAll: { args: RecomputeAllArgs; data: { updated: number } };
 }
 
 export type ActionName = keyof SheetActions;

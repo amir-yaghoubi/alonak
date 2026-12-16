@@ -2,6 +2,7 @@ import type { DivarDependency } from '@/src/divar/brokenState';
 import type { DetailFetchResult } from '@/src/divar/fetchQueue';
 import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
 import type { WriteRequest } from '@/src/sheet/outbox';
+import type { RecomputeOutcome } from '@/src/sheet/recompute';
 import type { WriteOutcome } from '@/src/sheet/writer';
 
 /**
@@ -22,7 +23,9 @@ export type Message =
   /** Save, Note or unsave from a card (spec §8.5). Figures are computed in the worker when sent. */
   | { type: 'sheetWrite'; request: WriteRequest }
   /** A Divar tab loaded: `list` into `savedState` if it is older than 5 minutes (spec §8.5). */
-  | { type: 'refreshSavedState' };
+  | { type: 'refreshSavedState' }
+  /** The settings banner's `تلاش دوباره`: run `recomputeAll` now (spec §7.5). */
+  | { type: 'retryRecompute' };
 
 export interface MessageResponses {
   fetchListing: DetailFetchResult;
@@ -32,6 +35,7 @@ export interface MessageResponses {
   checkSheetConnection: ConnectionStatus;
   sheetWrite: WriteOutcome;
   refreshSavedState: void;
+  retryRecompute: RecomputeOutcome;
 }
 
 export function sendMessage<M extends Message>(message: M): Promise<MessageResponses[M['type']]> {
