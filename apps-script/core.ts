@@ -11,10 +11,12 @@
  */
 import {
   CHECK,
+  CROSS,
   HEADERS,
   META_KEYS,
   SCHEMA_VERSION,
   SENTINEL_TEXT,
+  SCRIPT_KEYS,
   SHEET_COLUMNS,
   parseSchemaVersion,
   sameMajor,
@@ -27,6 +29,7 @@ import {
   type RowSummary,
   type SheetActions,
   type SheetMeta,
+  type UpsertKey,
 } from '../src/shared/sheetSchema';
 import type { CostSettings } from '../src/cost/model';
 import type { PriceSentinel, SentinelKind } from '../src/divar/types';
@@ -217,7 +220,15 @@ export function cellTime(v: Cell | null | undefined): string | null {
 }
 
 function cellText(v: Cell | null | undefined): string {
-  return isEmpty(v) ? '' : String(v);
+  if (isEmpty(v)) return '';
+  // `asText` guards formula-like text with an apostrophe; Sheets hides it on read,
+  // the in-memory store does not.
+  return String(v).replace(/^'(?==)/, '');
+}
+
+/** Text that Sheets would parse as a formula is stored with a leading apostrophe. */
+function asText(v: string): string {
+  return v.startsWith('=') ? `'${v}` : v;
 }
 
 function cellBool(v: Cell): boolean {
@@ -293,6 +304,75 @@ export function metaRows(costSettings: CostSettings, schemaVersion: string, last
   });
 }
 
+// ── Writes ──────────────────────────────────────────────────────────────────
+
+/** A Divar token: letters, digits, `_` and `-` (it also lands inside the link formula). */
+const TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
+
+const UPSERT_KEYS = new Set<string>(
+  SHEET_COLUMNS.map((c) => c.key).filter((k) => (SCRIPT_KEYS as readonly string[]).indexOf(k) < 0),
+);
+
+function tokenArg(v: unknown): string {
+  if (typeof v !== 'string' || !TOKEN.test(v)) throw new BadRequest('token must be a Divar token');
+  return v;
+}
+
+/** The cell for one `upsert` value (spec §8.2): ✓/✗, the link cell, '' for null. */
+function upsertCell(key: UpsertKey, value: unknown, token: string): Cell {
+  if (value === null) return '';
+  if (typeof value === 'boolean') return value ? CHECK : CROSS;
+  if (typeof value === 'number') {
+    if (!isFinite(value)) throw new BadRequest(`${key} is not a finite number`);
+    return value;
+  }
+  if (typeof value !== 'string') throw new BadRequest(`${key} must be text, a number, a boolean or null`);
+  if (key === 'title') {
+    return `=HYPERLINK("https://divar.ir/v/${token}", "${value.replace(/"/g, '""')}")`;
+  }
+  return asText(value);
+}
+
+/**
+ * `upsert` (spec §8.1): find the row by token or append one; write only the keys
+ * present in `row` (an absent key keeps its cell); set `updatedAt`, `savedAt` on
+ * first insert, and clear `removedAt`.
+ * Slice 09 adds the price-history shift here, before the Deposit/rent cells change.
+ */
+function upsert(args: Record<string, unknown>, ctx: ActionContext): { row: RowSummary } {
+  const row = args.row;
+  if (typeof row !== 'object' || row === null || Array.isArray(row)) throw new BadRequest('row must be an object');
+  const values = row as Record<string, unknown>;
+  const token = tokenArg(values.token);
+  const cells: [UpsertKey, Cell][] = [];
+  for (const key of Object.keys(values)) {
+    if (key === 'token') continue;
+    if (!UPSERT_KEYS.has(key)) throw new BadRequest(`row key not writable: ${key}`);
+    cells.push([key as UpsertKey, upsertCell(key as UpsertKey, values[key], token)]);
+  }
+
+  const { table, now } = ctx;
+  let r = table.rowOf(token);
+  if (r === null) {
+    r = table.appendRow();
+    table.set(r, 'token', token);
+  }
+  for (const [key, value] of cells) table.set(r, key, value);
+  if (isEmpty(table.get(r, 'savedAt'))) table.set(r, 'savedAt', now);
+  table.set(r, 'updatedAt', now);
+  if (!isEmpty(table.get(r, 'removedAt'))) table.set(r, 'removedAt', '');
+  return { row: rowSummary(table, r) };
+}
+
+/** `unsave` (spec §8.1): set `removedAt`; keep the row. No row = a no-op success. */
+function unsave(args: Record<string, unknown>, ctx: ActionContext): { row: RowSummary | null } {
+  const token = tokenArg(args.token);
+  const r = ctx.table.rowOf(token);
+  if (r === null) return { row: null };
+  ctx.table.set(r, 'removedAt', ctx.now);
+  return { row: rowSummary(ctx.table, r) };
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────
 
 type Handlers = {
@@ -306,6 +386,8 @@ export const ACTIONS: Handlers = {
     meta: readMeta(ctx.store.readMeta()),
   }),
   list: (_args, ctx) => ({ rows: ctx.table.tokenRows().map((r) => rowSummary(ctx.table, r)) }),
+  upsert,
+  unsave,
 };
 
 function fail(code: ErrorCode, message: string, extra: Partial<EnvelopeError> = {}): Envelope<never> {

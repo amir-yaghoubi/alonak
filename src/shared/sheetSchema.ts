@@ -135,13 +135,45 @@ export interface ListData {
   rows: RowSummary[];
 }
 
+/** Keys only the script writes; `upsert` rejects them (spec §8.2 "Written by"). */
+export const SCRIPT_KEYS = [
+  'savedAt',
+  'updatedAt',
+  'removedAt',
+  'prevDeposit',
+  'prevRent',
+  'priceChangedAt',
+] as const satisfies readonly ColumnKey[];
+
+export type ScriptKey = (typeof SCRIPT_KEYS)[number];
+
+/** Keys the extension may send in `upsert`'s `row`. */
+export type UpsertKey = Exclude<ColumnKey, ScriptKey>;
+
 /**
- * Action name → its args and its data. Slices 07/08 add `upsert`, `unsave` and
- * `recomputeAll` here; both the script core and the sheet client are typed off it.
+ * One cell value in an `upsert` row. Booleans become ✓/✗, `title` becomes the
+ * `HYPERLINK` link cell, and `null` empties the cell. An absent key leaves its
+ * cell untouched (spec §8.1).
+ */
+export type UpsertValue = string | number | boolean | null;
+
+export type UpsertRow = { token: string } & Partial<Record<Exclude<UpsertKey, 'token'>, UpsertValue>>;
+
+export interface RowData {
+  row: RowSummary;
+}
+
+/**
+ * Action name → its args and its data. Slice 08 adds `recomputeAll` here; both
+ * the script core and the sheet client are typed off it.
  */
 export interface SheetActions {
   ping: { args: Record<string, never>; data: PingData };
   list: { args: Record<string, never>; data: ListData };
+  /** Find or append the row by token and write the present keys (spec §8.1). */
+  upsert: { args: { row: UpsertRow }; data: RowData };
+  /** Mark the row Removed; `row` is null when the token has no row (a no-op success). */
+  unsave: { args: { token: string }; data: { row: RowSummary | null } };
 }
 
 export type ActionName = keyof SheetActions;
