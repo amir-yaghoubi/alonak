@@ -94,7 +94,7 @@
       <div class="al-sec al-foot">
         <span>{footer.text}</span>
         <span>·</span>
-        <span>{footer.edited}</span>
+        <span class:al-stale={footer.stale}>{footer.edited}</span>
         <span>·</span>
         <a href="#cost-settings" onclick={openSettings}>تنظیمات هزینه</a>
       </div>
@@ -180,6 +180,10 @@
     gap: 4px 8px;
     font-size: 11px;
     color: var(--al-sub);
+  }
+  .al-stale {
+    font-weight: 700;
+    color: var(--al-amber);
   }
   .al-foot a,
   .al-link {

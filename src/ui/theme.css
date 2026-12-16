@@ -13,6 +13,7 @@
   --al-rule: #e3eeec;
   --al-skel-a: #e6efee;
   --al-skel-b: #f4f8f7;
+  --al-amber: #b45309;
 
   box-sizing: border-box;
   direction: rtl;
@@ -36,4 +37,5 @@
   --al-rule: #26403d;
   --al-skel-a: #22322f;
   --al-skel-b: #2c403d;
+  --al-amber: #fbbf24;
 }

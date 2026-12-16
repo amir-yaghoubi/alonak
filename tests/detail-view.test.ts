@@ -63,4 +63,11 @@ describe('assumptions', () => {
   it('says today for a fresh edit', () => {
     expect(assumptions(COST_SETTINGS_FALLBACK, new Date('2026-12-16T05:00:00Z')).edited).toBe('ویرایش امروز');
   });
+
+  it('turns the stamp amber after 30 days (spec §7.2)', () => {
+    expect(assumptions(COST_SETTINGS_FALLBACK, new Date('2027-01-15T00:00:00Z')).stale).toBe(false);
+    const late = assumptions(COST_SETTINGS_FALLBACK, new Date('2027-01-16T00:00:00Z'));
+    expect(late.stale).toBe(true);
+    expect(late.edited).toBe('ویرایش ۳۱ روز پیش');
+  });
 });

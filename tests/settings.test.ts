@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { DEFAULT_COST_SETTINGS, DEFAULTS_DATE } from '@/src/settings/defaults';
-import { costSettingsItem } from '@/src/settings/storage';
+import {
+  COST_SETTINGS_MIGRATIONS,
+  COST_SETTINGS_VERSION,
+  costSettingsItem,
+} from '@/src/settings/storage';
 
 describe('costSettings storage item', () => {
   beforeEach(() => fakeBrowser.reset());
@@ -34,5 +38,21 @@ describe('costSettings storage item', () => {
     });
     expect(seen).toEqual([24]);
     unwatch();
+  });
+
+  it('stores its schema version next to the first value written', async () => {
+    // The item checks for a version on definition, so load a fresh module over empty storage.
+    vi.resetModules();
+    const fresh = await import('@/src/settings/storage');
+    await fresh.costSettingsItem.setValue(fresh.COST_SETTINGS_FALLBACK);
+    expect(await fakeBrowser.storage.sync.get('costSettings$')).toEqual({
+      costSettings$: { v: COST_SETTINGS_VERSION },
+    });
+  });
+
+  it('has a migration for every version after 1, and none past the current one', () => {
+    const keys = Object.keys(COST_SETTINGS_MIGRATIONS).map(Number).sort((a, b) => a - b);
+    const expected = Array.from({ length: COST_SETTINGS_VERSION - 1 }, (_, i) => i + 2);
+    expect(keys).toEqual(expected);
   });
 });

@@ -1,6 +1,7 @@
 import { computeRealCost, perSquareMetre } from '@/src/cost/model';
 import type { ParsedListing, SentinelKind } from '@/src/divar/types';
 import { formatDollars, formatMillions, toPersianDigits } from '@/src/format/persian';
+import { describeDollarStamp } from '@/src/settings/stamp';
 import type { StoredCostSettings } from '@/src/settings/storage';
 
 const SENTINEL_WORD: Record<SentinelKind, string> = {
@@ -35,6 +36,8 @@ export interface Assumptions {
   text: string;
   /** `ویرایش ۳ روز پیش` */
   edited: string;
+  /** The Dollar rate scenario is older than 30 days: show the stamp amber (spec §7.2). */
+  stale: boolean;
 }
 
 /** What the Detail panel shows for a parsed Listing at the given Cost settings (spec §5.3). */
@@ -61,7 +64,6 @@ export function detailFigures(listing: ParsedListing, s: StoredCostSettings): De
   };
 }
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Keeps `T = ۱۲` in Latin order inside RTL text. */
 const LTR_ISOLATE = '\u2066';
 const POP_ISOLATE = '\u2069';
@@ -69,9 +71,10 @@ const thousands = (toman: number) => toPersianDigits(String(Math.round(toman / 1
 
 /** The assumptions footer (spec §5.3 item 8). The arrows point right-to-left for RTL reading. */
 export function assumptions(s: StoredCostSettings, now: Date): Assumptions {
-  const days = Math.max(0, Math.floor((now.getTime() - new Date(s.dollarEditedAt).getTime()) / DAY));
+  const stamp = describeDollarStamp(s.dollarEditedAt, now);
   return {
     text: `${LTR_ISOLATE}T = ${toPersianDigits(s.leaseTermMonths)}${POP_ISOLATE} ماه · دلار ${thousands(s.dollarRateNow)} ← ${thousands(s.dollarRate6m)} ← ${thousands(s.dollarRate12m)} هزار`,
-    edited: days === 0 ? 'ویرایش امروز' : `ویرایش ${toPersianDigits(days)} روز پیش`,
+    edited: `ویرایش ${stamp.relative}`,
+    stale: stamp.stale,
   };
 }

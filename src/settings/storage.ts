@@ -14,10 +14,19 @@ export const COST_SETTINGS_FALLBACK: StoredCostSettings = {
 };
 
 /**
- * `costSettings` in storage.sync (spec §6). Read-only with defaults in slice 01;
- * the settings form (04) adds validation and migrations on top of `version`.
+ * Schema version of `costSettings` (spec §6). WXT stores it in `costSettings$`
+ * (`{ v }`) and runs `COST_SETTINGS_MIGRATIONS[n]` for every n above the stored
+ * version on first read. To change the shape: bump this, and add
+ * `[newVersion]: (old) => newShape` below.
  */
+export const COST_SETTINGS_VERSION = 1;
+
+/** Migration hook: version → function taking the previous version's value. */
+export const COST_SETTINGS_MIGRATIONS: Record<number, (old: any) => StoredCostSettings> = {};
+
+/** `costSettings` in storage.sync (spec §6). Validation lives in `costForm.ts`. */
 export const costSettingsItem = storage.defineItem<StoredCostSettings>('sync:costSettings', {
   fallback: COST_SETTINGS_FALLBACK,
-  version: 1,
+  version: COST_SETTINGS_VERSION,
+  migrations: COST_SETTINGS_MIGRATIONS,
 });
