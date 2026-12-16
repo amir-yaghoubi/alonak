@@ -1,4 +1,5 @@
-import { computeRealCost, perSquareMetre } from '@/src/cost/model';
+import { compareConvertible } from '@/src/cost/convertible';
+import { computeRealCost, perSquareMetre, type Split } from '@/src/cost/model';
 import type { ParsedListing, SentinelKind } from '@/src/divar/types';
 import { formatDollars, formatMillions, toPersianDigits } from '@/src/format/persian';
 import type { StoredCostSettings } from '@/src/settings/storage';
@@ -22,6 +23,27 @@ export interface DetailFigures {
   /** `۱۲ ماه` */
   term: string;
   breakdown: { label: string; value: string }[];
+  /** The Convertible section; null for non-convertible Listings and Convertible ones without slider data. */
+  convertible: ConvertibleTable | null;
+}
+
+export interface ConvertibleRow {
+  /** `آگهی` / `کم‌ودیعه` / `پرودیعه` */
+  label: string;
+  /** Millions, one decimal, no unit: `۴۰۰٫۰` */
+  deposit: string;
+  rent: string;
+  /** Real monthly cost in millions */
+  monthly: string;
+  /** Marked ★: the cheapest end. */
+  cheapest: boolean;
+}
+
+export interface ConvertibleTable {
+  /** Advertised split, low-Deposit end, high-Deposit end. */
+  rows: [ConvertibleRow, ConvertibleRow, ConvertibleRow];
+  /** `این مالک: ۳٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪` */
+  breakEven: string;
 }
 
 export interface DetailSentinel {
@@ -58,6 +80,34 @@ export function detailFigures(listing: ParsedListing, s: StoredCostSettings): De
       { label: 'کمیسیون', value: formatMillions(c.commission) },
       { label: 'فرسایش ودیعه', value: formatMillions(c.depositErosion) },
     ],
+    convertible:
+      listing.price.lowEnd && listing.price.highEnd
+        ? convertibleTable(s, { deposit, rent }, listing.price.lowEnd, listing.price.highEnd)
+        : null,
+  };
+}
+
+const millions = (toman: number) => formatMillions(toman).replace(/ میلیون$/, '');
+const percent = (fraction: number) => `${toPersianDigits((fraction * 100).toFixed(1))}٪`;
+
+/** The three-point table and break-even line (spec §3.4, §5.3 item 5). */
+function convertibleTable(s: StoredCostSettings, advertised: Split, lowEnd: Split, highEnd: Split): ConvertibleTable | null {
+  const c = compareConvertible(s, advertised, { lowEnd, highEnd });
+  if (c.conversionRate === null) return null;
+  const row = (label: string, split: Split, monthly: number, cheapest: boolean): ConvertibleRow => ({
+    label,
+    deposit: millions(split.deposit),
+    rent: millions(split.rent),
+    monthly: millions(monthly),
+    cheapest,
+  });
+  return {
+    rows: [
+      row('آگهی', advertised, c.advertised.realMonthly, false),
+      row('کم‌ودیعه', lowEnd, c.lowEnd.realMonthly, c.cheapest === 'low'),
+      row('پرودیعه', highEnd, c.highEnd.realMonthly, c.cheapest === 'high'),
+    ],
+    breakEven: `این مالک: ${percent(c.conversionRate)} در ماه · نقطهٔ سربه‌سر شما: ${percent(c.breakEvenRate)}`,
   };
 }
 

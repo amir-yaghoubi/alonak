@@ -1,6 +1,6 @@
 # Convertible Listings and price sentinels on the Detail panel
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: §3.4, §3.5, §4.3 (`RENT_SLIDER`, sentinels, Broken), §5.3 item 5, §5.4 (Price sentinel, Broken), §11
 
@@ -40,3 +40,19 @@ Spec: §3.4, §3.5, §4.3 (`RENT_SLIDER`, sentinels, Broken), §5.3 item 5, §5.
 ## Not in this slice
 
 - The global broken state: 05. This slice only shows the per-Listing line.
+
+## Comments
+
+- 2026-12-16: Done on branch `impl/02-detail-convertible-sentinels`.
+  - Fixtures (`pnpm fixtures:capture`, live): `convertible-slider` (waiwEzLy, 400M→500M / 25M→22M, 3.00%), `convertible-slider-full-deposit` (wai0ISg-, advertised rent absent = 0), `convertible-slider-token-rent` (waOA5Pvt, 1,000-toman rent), `sentinel-deposit-negotiable` (waiE7JZ5, a live `ودیعه = توافقی`; its list card says `ودیعه: رایگان`), and `convertible-detail-page.html`. Scanning ~200 live Tehran rentals found no other sentinel and no Convertible Listing without a `RENT_SLIDER`, so these are hand-edited from real fixtures (`-edited` in the name): `convertible-no-slider-edited` (slider replaced by the advertised split as price rows), `sentinel-rent-swap-edited`, `sentinel-rent-unspecified-edited`, `sentinel-slider-{negotiable,swap,unspecified}-edited` (−1/−2/−3 in `RENT_SLIDER`), `broken-edited` (price rows renamed) and `rate-limited-429-edited` (stub).
+  - `src/cost/convertible.ts` (test-first): `compareConvertible`, `conversionRate`, `breakEvenRate` (0.0587 at defaults), the 1% "cheaper when converted" rule, plus the linearity and cheapest-end property checks.
+  - `parseListing` reads `RENT_SLIDER` first, then the price rows. Absent slider numbers mean 0, but a slider with neither advertised value (or a non-ASCII-digit / out-of-range negative value) does not count as price input. `lowEnd`/`highEnd` are ordered by Deposit, so one of them always equals the advertised split. They are null when there are no transformed values, when both ends have the same Deposit, or when any price sentinel is present. A sentinel only on the other end keeps the advertised split and drops the range.
+  - Detail panel: a Convertible section with a three-point table (`آگهی` / `کم‌ودیعه` / `پرودیعه`; cells in millions with a `ارقام به میلیون تومان` note), ★ and highlight on the cheapest end, and the break-even line. The sentinel headline and the Broken line were already in place from 01.
+  - Detail anchor: Convertible pages have no price rows, so the panel now goes after the `RENT_SLIDER` block (`.kt-range-slider` → `.convert-slider`, or its parent if that unprefixed class changes).
+  - Verified in headless Chromium against live divar.ir (`pnpm build` output): waiwEzLy shows the table with ★ on `کم‌ودیعه` and `این مالک: ۳٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪`. waaQ456c (3.8%) and wai0ISg- also mark the low-Deposit end. waiE7JZ5 shows `— ودیعه توافقی`, and the fixed-split waicLsMj is unchanged.
+- Unverified:
+  - Convertible-without-slider and the other sentinels on live Divar: no live sample exists, so they are covered by fixtures only.
+  - A human visual pass of the table in light and dark themes (`--al-soft` was added to the theme).
+  - 429 is still shown as Fetch failed in the panel. The rate-limited state and backoff are outside this slice.
+  - The first headless run once showed two `tr.al-best` nodes inside one shadow root. Three later runs did not reproduce it, so it is probably a transient mid-render snapshot.
+
