@@ -1,9 +1,11 @@
 import '@/src/ui/theme.css';
 import { mount, unmount } from 'svelte';
-import { findDetailAnchor, placeDetailPanel } from '@/src/divar/anchors';
-import { shadowUiAnchor, trackAnchor } from '@/src/divar/anchorTracker';
+import { writable } from 'svelte/store';
+import { createDetailPlacement } from '@/src/divar/anchors';
+import { shadowUiAnchor, syncAnchor, trackAnchor } from '@/src/divar/anchorTracker';
+import { divarReleaseItem, readReleaseVersion, type DivarDependency } from '@/src/divar/brokenState';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
-import { createBandTracker, scrollParent, trackBands, type BandHandle } from '@/src/divar/listCards';
+import { createBandTracker, scrollParent, trackBands, watchForNoListings, type BandHandle } from '@/src/divar/listCards';
 import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
 import { fetchFailed, sendMessage } from '@/src/messages';
 import { costSettingsItem } from '@/src/settings/storage';
@@ -19,6 +21,9 @@ export default defineContentScript({
 
   async main(ctx) {
     void ensureCardFont();
+    // For the diagnostic report (spec §7.4): the page's `window.env.RELEASE_VERSION`.
+    const release = readReleaseVersion([...document.scripts].map((s) => s.textContent ?? ''));
+    if (release) void divarReleaseItem.setValue(release);
     let stop: (() => void) | null = null;
     let current: PageKind | null = null;
     let generation = 0;
@@ -46,21 +51,42 @@ export default defineContentScript({
   },
 });
 
-/** Mount the Detail panel under Divar's price rows, following re-renders. */
+/** A DOM anchor trigger fired: the service worker raises the broken state (spec §4.5). */
+function reportBroken(dependency: DivarDependency, token?: string): void {
+  void sendMessage({ type: 'reportDivarBroken', dependency, token }).catch(() => {});
+}
+
+/**
+ * Mount the Detail panel under Divar's price rows, following re-renders. If a
+ * rental Listing's price rows never show, the panel goes to the fallback anchor
+ * with its marker and the "Detail page" broken state is raised (spec §4.6).
+ */
 async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promise<() => void> {
+  const fallback = writable(false);
+  let resync = () => {};
+  const placement = createDetailPlacement({
+    root: document,
+    onBroken: () => reportBroken('Detail page', token),
+    onFallbackChange: (on) => fallback.set(on),
+    resync: () => resync(),
+  });
   const ui = await createShadowRootUi(ctx, {
     name: 'alonak-detail',
     position: 'inline',
-    anchor: () => findDetailAnchor(document),
-    append: (anchor, host) => placeDetailPanel(anchor, host),
+    anchor: () => placement.find(),
+    append: (anchor, host) => placement.place(anchor, host),
     onMount: (container) =>
       mount(DetailPanel, {
         target: container,
         props: {
           token,
-          load: (t: string) => sendMessage({ type: 'fetchListing', token: t }).catch(fetchFailed),
+          load: (t: string) =>
+            sendMessage({ type: 'fetchListing', token: t })
+              .catch(fetchFailed)
+              .then((r) => (placement.listingLoaded(r), r)),
           settings: costSettingsItem,
           onOpenSettings: () => void sendMessage({ type: 'openCostSettings' }),
+          fallback,
         },
       }),
     onRemove: (app) => {
@@ -69,13 +95,12 @@ async function mountDetailPanel(ctx: ContentScriptContext, token: string): Promi
   });
 
   const stopTheme = followDivarTheme(ui.shadowHost);
-  const stopTracking = trackAnchor(
-    document.body,
-    shadowUiAnchor(ui, () => findDetailAnchor(document), placeDetailPanel),
-  );
-  // The anchor fallback marker and the "Detail page" broken state come in slice 05.
+  const tracking = shadowUiAnchor(ui, placement.find, placement.place);
+  resync = () => syncAnchor(tracking);
+  const stopTracking = trackAnchor(document.body, tracking);
 
   return () => {
+    placement.stop();
     stopTracking();
     stopTheme();
     ui.remove();
@@ -167,8 +192,9 @@ function mountListBands(ctx: ContentScriptContext): () => void {
   };
 
   const stopTracking = trackBands(document.body, createBandTracker({ mount: mountBand }));
-  // The "List page" broken state (no listing links 10 s after settling) comes in slice 05.
+  const stopNoListings = watchForNoListings(document, () => reportBroken('List page'));
   return () => {
+    stopNoListings();
     stopTracking();
     for (const io of observers.values()) io.disconnect();
   };

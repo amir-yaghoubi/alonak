@@ -12,6 +12,7 @@
     "typecheck": "wxt prepare && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "fixtures:capture": "tsx scripts/fixtures-capture.ts",
+    "check:divar": "tsx scripts/check-divar.ts",
     "postinstall": "wxt prepare && simple-git-hooks",
     "build:script": "tsx scripts/build-script.ts"
   },

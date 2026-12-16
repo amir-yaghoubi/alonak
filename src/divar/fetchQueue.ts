@@ -16,8 +16,14 @@ export type DetailFetchResult =
   | { status: 'gone' }
   /** Network error or 5xx: retryable. (A 429 never reaches a card: the queue pauses and retries.) */
   | { status: 'failed'; reason: string }
-  /** Other 4xx, non-JSON, or an unexpected shape. */
-  | { status: 'broken'; reason: string };
+  /** Other 4xx (with its `httpStatus`), non-JSON, or an unexpected shape. */
+  | { status: 'broken'; reason: string; httpStatus?: number };
+
+/** The raw response behind a result, for the broken state's diagnostic sample. */
+export interface RawResponse {
+  /** The response body text; absent on a network error. */
+  sample?: string;
+}
 
 export interface DetailFetcherOptions {
   fetch?: typeof fetch;
@@ -28,7 +34,7 @@ export interface DetailFetcherOptions {
   /** Called with the epoch ms the queue resumes at when a 429 pauses it, and with null on resume. */
   onPauseChange?: (until: number | null) => void;
   /** Every result fetched from Divar (not cache hits), e.g. for the broken-state counters. */
-  onResult?: (token: string, result: DetailFetchResult) => void;
+  onResult?: (token: string, result: DetailFetchResult, raw?: RawResponse) => void;
 }
 
 export interface FetchListingOptions {
@@ -42,7 +48,9 @@ export interface DetailFetcher {
   pausedUntil(): number | null;
 }
 
-type Attempt = DetailFetchResult | { status: 'rate-limited'; retryAfterMs: number | null };
+type Attempt =
+  | { result: DetailFetchResult; raw?: RawResponse }
+  | { status: 'rate-limited'; retryAfterMs: number | null };
 
 interface Job {
   token: string;
@@ -75,16 +83,17 @@ export function createDetailFetcher(options: DetailFetcherOptions = {}): DetailF
 
   function settle(job: Job, r: Attempt): void {
     active--;
-    if (r.status === 'rate-limited') {
+    if ('status' in r) {
       queue.unshift(job); // retried first once the queue resumes
       pause(r.retryAfterMs);
     } else {
       strikes = 0;
-      onResult?.(job.token, r);
+      const { result } = r;
+      onResult?.(job.token, result, r.raw);
       // Resolve once the Listing is cached, so a card mounted next reads it from there.
-      const stored = r.status === 'ok' && cache ? cache.set(job.token, r.listing).catch(() => {}) : null;
-      if (stored) void stored.then(() => job.resolve(r));
-      else job.resolve(r);
+      const stored = result.status === 'ok' && cache ? cache.set(job.token, result.listing).catch(() => {}) : null;
+      if (stored) void stored.then(() => job.resolve(result));
+      else job.resolve(result);
     }
     pump();
   }
@@ -144,20 +153,28 @@ async function attempt(fetchFn: typeof fetch, token: string): Promise<Attempt> {
       headers: { accept: 'application/json' },
     });
   } catch (err) {
-    return { status: 'failed', reason: `network: ${String(err)}` };
+    return { result: { status: 'failed', reason: `network: ${String(err)}` } };
   }
   if (res.status === 429) return { status: 'rate-limited', retryAfterMs: parseRetryAfter(res.headers.get('retry-after')) };
-  if (res.status === 404 || res.status === 410) return { status: 'gone' };
-  if (res.status >= 500) return { status: 'failed', reason: `HTTP ${res.status}` };
-  if (!res.ok) return { status: 'broken', reason: `HTTP ${res.status}` };
+  if (res.status === 404 || res.status === 410) return { result: { status: 'gone' } };
+  if (res.status >= 500) return { result: { status: 'failed', reason: `HTTP ${res.status}` } };
+
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (err) {
+    return { result: { status: 'failed', reason: `network: ${String(err)}` } };
+  }
+  const raw = { sample: text };
+  if (!res.ok) return { result: { status: 'broken', reason: `HTTP ${res.status}`, httpStatus: res.status }, raw };
 
   let body: unknown;
   try {
-    body = await res.json();
+    body = JSON.parse(text);
   } catch {
-    return { status: 'broken', reason: 'non-JSON response' };
+    return { result: { status: 'broken', reason: 'non-JSON response' }, raw };
   }
   const parsed = parseListing(body);
-  if (parsed.status === 'listing') return { status: 'ok', listing: parsed.listing };
-  return parsed;
+  if (parsed.status === 'listing') return { result: { status: 'ok', listing: parsed.listing }, raw };
+  return { result: parsed, raw };
 }

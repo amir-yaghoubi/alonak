@@ -145,3 +145,28 @@ export function scrollParent(el: Element): Element | null {
   }
   return null;
 }
+
+/** How long after a List page settles it may still show no Listing links (spec §4.5). */
+export const LIST_SETTLE_MS = 10_000;
+
+/**
+ * The "List page" broken-state trigger (spec §4.5): `onBroken` once if the page
+ * shows no Listing links `LIST_SETTLE_MS` after it settles (the document has
+ * loaded; for SPA navigation it already has). Returns a stop function.
+ */
+export function watchForNoListings(doc: Document, onBroken: () => void, settleMs = LIST_SETTLE_MS): () => void {
+  const win = doc.defaultView;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const start = () => {
+    timer = setTimeout(() => {
+      timer = null;
+      if (!doc.querySelector(LISTING_LINK)) onBroken();
+    }, settleMs);
+  };
+  if (doc.readyState === 'complete' || !win) start();
+  else win.addEventListener('load', start, { once: true });
+  return () => {
+    win?.removeEventListener('load', start);
+    if (timer) clearTimeout(timer);
+  };
+}

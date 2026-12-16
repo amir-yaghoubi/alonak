@@ -1,3 +1,4 @@
+import type { DivarDependency } from '@/src/divar/brokenState';
 import type { DetailFetchResult } from '@/src/divar/fetchQueue';
 import type { ConnectionStatus, ConnectOutcome } from '@/src/sheet/connection';
 
@@ -10,6 +11,8 @@ export type Message =
   /** `useCache`: List pages read the 30-minute detail cache; Detail pages always refetch (spec §4.4). */
   | { type: 'fetchListing'; token: string; useCache?: boolean }
   | { type: 'openCostSettings' }
+  /** A DOM anchor trigger fired on a Divar page (spec §4.5): raise the broken state. */
+  | { type: 'reportDivarBroken'; dependency: DivarDependency; token?: string }
   /** `تست اتصال`: ping, and only on success store the connection and reload `savedState`. */
   | { type: 'connectSheet'; url: string; secret: string }
   /** Ping the stored connection for the status line; stores nothing. */
@@ -18,6 +21,7 @@ export type Message =
 export interface MessageResponses {
   fetchListing: DetailFetchResult;
   openCostSettings: void;
+  reportDivarBroken: void;
   connectSheet: ConnectOutcome;
   checkSheetConnection: ConnectionStatus;
 }

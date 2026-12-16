@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { readable, type Readable } from 'svelte/store';
   import type { DetailFetchResult } from '@/src/divar/fetchQueue';
   import type { StoredCostSettings } from '@/src/settings/storage';
   import { assumptions, detailFigures } from './detailView';
@@ -16,9 +17,12 @@
     /** The `costSettings` storage item (or a fake). */
     settings: SettingsSource;
     onOpenSettings: () => void;
+    /** True while the panel sits at the fallback anchor (spec §4.6): shows the marker. */
+    fallback?: Readable<boolean>;
   }
 
-  let { token, load, settings, onOpenSettings }: Props = $props();
+  let { token, load, settings, onOpenSettings, fallback = readable(false) }: Props = $props();
+  const atFallback = $derived(fallback);
 
   let result = $state<DetailFetchResult | 'loading'>('loading');
   let cost = $state<StoredCostSettings | null>(null);
@@ -50,6 +54,9 @@
 {#if result === 'loading' || result.status !== 'not-rental'}
   <section class="al-root al-panel" dir="rtl" lang="fa" aria-busy={loading}>
     <span class="al-mark">آلونک · هزینهٔ واقعی</span>
+    {#if $atFallback}
+      <span class="al-fallback">جای‌گذاری جایگزین</span>
+    {/if}
 
     {#if loading}
       <div class="al-skel" style="inline-size: 60%"></div>
@@ -150,6 +157,14 @@
     block-size: 8px;
     border-radius: 2px;
     background: var(--al-accent);
+  }
+  .al-fallback {
+    align-self: flex-start;
+    padding: 1px 6px;
+    border: 1px dashed var(--al-sub);
+    border-radius: 4px;
+    font-size: 11px;
+    color: var(--al-sub);
   }
   .al-big {
     font-size: 26px;

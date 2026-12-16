@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { divarBrokenItem, divarReleaseItem } from '@/src/divar/brokenState';
+  import { updateUrlItem } from '@/src/divar/diagnostics';
   import { sendMessage } from '@/src/messages';
   import type { SheetConnection } from '@/src/sheet/client';
   import { costSettingsItem, sheetConnectionItem } from '@/src/settings/storage';
@@ -9,6 +11,8 @@
   // Only the service worker calls the sheet script (spec §8.1).
   const connectSheet = (c: SheetConnection) => sendMessage({ type: 'connectSheet', ...c });
   const checkSheet = () => sendMessage({ type: 'checkSheetConnection' });
+  const extensionVersion = browser.runtime.getManifest().version;
+  const copyText = (text: string) => navigator.clipboard.writeText(text);
 </script>
 
 <main>
@@ -18,7 +22,13 @@
   </header>
   <CostSettingsSection item={costSettingsItem} />
   <SheetConnectionSection connectionItem={sheetConnectionItem} connect={connectSheet} check={checkSheet} />
-  <DivarStatusSection />
+  <DivarStatusSection
+    brokenItem={divarBrokenItem}
+    releaseItem={divarReleaseItem}
+    {updateUrlItem}
+    {extensionVersion}
+    copy={copyText}
+  />
 </main>
 
 <style>
