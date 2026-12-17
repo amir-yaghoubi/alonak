@@ -147,7 +147,7 @@ describe('Code.gs build', () => {
     const g = fakeGas({ tabs: { Sheet1: [], Summary: [['x']] } });
     const ctx = load(g);
     ctx.onOpen();
-    expect(g.menus).toEqual([{ caption: 'آلونک', items: [['راه‌اندازی', 'alonakSetup']] }]);
+    expect(g.menus).toEqual([{ caption: 'آلونک', items: [['راه‌اندازی', 'alonakSetup'], ['قالب‌بندی شیت', 'alonakFormat']] }]);
 
     ctx.alonakSetup();
     const secret = g.props.ALONAK_SECRET!;

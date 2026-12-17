@@ -14,7 +14,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT_FILE = resolve(ROOT, 'dist/apps-script/Code.gs');
 
 /** Names the bundle assigns onto globalThis (entry.ts). */
-export const GLOBALS = ['doPost', 'doGet', 'onOpen', 'alonakSetup'] as const;
+export const GLOBALS = ['doPost', 'doGet', 'onOpen', 'alonakSetup', 'alonakFormat'] as const;
 
 export async function buildScript(date: Date = new Date()): Promise<string> {
   const result = await build({

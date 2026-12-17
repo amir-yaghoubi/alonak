@@ -7,6 +7,7 @@ import { SCHEMA_VERSION } from '../src/shared/sheetSchema';
 import { coreEnv, jsonOutput, newSecret, PROP_SECRET, PROP_SHEET_ID } from './adapter';
 import { handleRequest } from './core';
 import { gas } from './gas';
+import { formatWorkbook } from './sheetFormat';
 
 interface PostEvent {
   postData?: { contents?: string };
@@ -22,9 +23,28 @@ function doGet() {
   return jsonOutput({ ok: true, data: { app: 'alonak', schemaVersion: SCHEMA_VERSION } });
 }
 
-/** Adds the `آلونک > راه‌اندازی` menu. */
+/** Adds the `آلونک` menu: `راه‌اندازی` and `قالب‌بندی شیت`. */
 function onOpen() {
-  gas().SpreadsheetApp.getUi().createMenu('آلونک').addItem('راه‌اندازی', 'alonakSetup').addToUi();
+  gas()
+    .SpreadsheetApp.getUi()
+    .createMenu('آلونک')
+    .addItem('راه‌اندازی', 'alonakSetup')
+    .addItem('قالب‌بندی شیت', 'alonakFormat')
+    .addToUi();
+}
+
+/**
+ * `آلونک > قالب‌بندی شیت`: right-to-left tabs, colours, number formats and the
+ * `خلاصه` tab with charts (sheetFormat.ts). Safe to run again.
+ */
+function alonakFormat() {
+  const { SpreadsheetApp } = gas();
+  const ui = SpreadsheetApp.getUi();
+  const result = formatWorkbook(SpreadsheetApp, SpreadsheetApp.getActiveSpreadsheet());
+  const added = result.addedHeaders.length
+    ? `\n\nستون‌های اضافه‌شده: ${result.addedHeaders.join('، ')}`
+    : '';
+  ui.alert('آلونک', `قالب‌بندی انجام شد: زبانهٔ «${result.mainTab}» و زبانهٔ «خلاصه».${added}`, ui.ButtonSet.OK);
 }
 
 /**
@@ -65,3 +85,4 @@ g.doPost = doPost;
 g.doGet = doGet;
 g.onOpen = onOpen;
 g.alonakSetup = alonakSetup;
+g.alonakFormat = alonakFormat;
