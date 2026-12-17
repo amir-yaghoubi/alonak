@@ -18,7 +18,7 @@ All of these figures are in *Today's toman*. The terms are defined in [CONTEXT.m
 
 Alonak is not on the Chrome Web Store. You install it from a zip file:
 
-1. Get the latest `alonak-<version>-chrome.zip` from whoever maintains the extension, or build it yourself (see [Development](#development)).
+1. Download the latest `alonak-<version>-chrome.zip` from the [Releases page](https://github.com/amir-yaghoubi/alonak/releases), or build it yourself (see [Development](#development)).
 2. Unzip it into a folder you will keep. Chrome loads the extension from this folder, so do not delete it.
 3. Open `chrome://extensions` and turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the unzipped folder.
@@ -66,7 +66,7 @@ If the test fails:
 
 When a new Alonak version needs a newer script:
 
-1. Get the new `Code.gs` from the maintainer, or build it with `pnpm build:script` (output: `dist/apps-script/Code.gs`).
+1. Download `Code.gs` from the same release on the [Releases page](https://github.com/amir-yaghoubi/alonak/releases), or build it with `pnpm build:script` (output: `dist/apps-script/Code.gs`).
 2. In **Extensions > Apps Script**, replace the whole content of `Code.gs` with the new file and save.
 3. Click **Deploy > Manage deployments**, click the pencil (Edit), set **Version** to **New version**, and click **Deploy**. The `/exec` URL stays the same.
 
@@ -112,6 +112,17 @@ Then use **Load unpacked** in `chrome://extensions` and pick `.output/chrome-mv3
 | `pnpm fixtures:capture name=token …` | Records live Divar responses into `tests/fixtures/divar/` (contact data removed). `--html` captures the Detail page HTML, `--strip-optional` drops optional fields. |
 
 The pre-commit hook runs `pnpm typecheck` and `pnpm test`.
+
+### CI and releases
+
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push to `main` and every pull request: typecheck, tests, `pnpm zip` and `pnpm build:script`. The zip and `Code.gs` are kept as a workflow artifact for 14 days.
+- **Release** ([.github/workflows/release.yml](.github/workflows/release.yml)) runs when a `v*.*.*` tag is pushed. It checks that the tag matches `version` in `package.json`, runs the same checks, and publishes a GitHub release with `alonak-<version>-chrome.zip` and `Code.gs` attached. Tags with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
+
+To cut a release:
+
+1. Work through [docs/release-checklist.md](docs/release-checklist.md).
+2. Bump the version and tag it in one step: `npm version 0.2.0 -m "release: v%s"` (this edits `package.json`, commits and creates the tag `v0.2.0`).
+3. Push the commit and the tag: `git push origin main --follow-tags`.
 
 ### Project layout
 

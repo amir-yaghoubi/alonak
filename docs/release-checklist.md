@@ -14,12 +14,12 @@ Record the run (date, commit, results, any spec §13 unknowns it answered) as a 
 - [ ] A test Tracking sheet exists. It is a copy of the template, with the current `Code.gs` pasted, `راه‌اندازی` run, and a web app deployment (Execute as: Me, Who has access: Anyone). Steps 4–7 need it. See `docs/setup-guide.md` and build ticket 06 (Human part).
   - [ ] Record on ticket 06 whether copying the template also copied its bound script (spec §13).
 
-### Placeholders to fill before sharing
+### Links to check before sharing
 
-These are placeholder values today. Replace each one, then rebuild.
+The two URLs below are set; `TEMPLATE_COPY_LINK` is still a placeholder. Fix any that is wrong, then rebuild.
 
-- [ ] `SETUP_GUIDE_URL` in `src/sheet/connection.ts`: the published setup guide. `SCRIPT_UPDATE_URL` is built from it, so check that the `#update-the-script` anchor exists in the published guide.
-- [ ] `DEFAULT_UPDATE_URL` in `src/divar/diagnostics.ts`: where friends get a new build (the release page or shared folder).
+- [ ] `SETUP_GUIDE_URL` in `src/sheet/connection.ts` points at the setup guide on GitHub (`amir-yaghoubi/alonak`); confirm it opens. `SCRIPT_UPDATE_URL` is built from it, so check that the `#update-the-script` anchor exists in the published guide.
+- [ ] `DEFAULT_UPDATE_URL` in `src/divar/diagnostics.ts` points at the GitHub Releases page; confirm it opens.
 - [ ] `TEMPLATE_COPY_LINK` in `docs/setup-guide.md`: the template sheet's `/copy` link.
 
 ## 1. `pnpm check:divar`
@@ -114,7 +114,8 @@ Load the build from step 8's zip, or `.output/chrome-mv3` after `pnpm build`.
   - Expected: no errors on the extension card; the service worker is active; the options page opens.
 - [ ] Repeat a quick pass of steps 2, 4 and 7 in this profile (fresh storage: default Cost settings, no sheet connected).
   - Expected: with no sheet, Save shows `اول شیت را وصل کنید`; after connecting, Save works.
-- [ ] Share the zip with the friend, with the setup guide link.
+- [ ] Tag the release (`npm version <x.y.z> -m "release: v%s"`, then `git push origin main --follow-tags`). The Release workflow publishes the zip and `Code.gs` on the GitHub Releases page.
+- [ ] Share the release link with the friend, with the setup guide link.
 
 ## Not covered (out of the release run)
 

@@ -20,7 +20,7 @@
 
 آلونک در Chrome Web Store نیست و از فایل zip نصب می‌شود:
 
-1. آخرین فایل `alonak-<version>-chrome.zip` را از سازندهٔ افزونه بگیرید، یا خودتان بسازید (بخش [توسعه](#development)).
+1. آخرین فایل `alonak-<version>-chrome.zip` را از [صفحهٔ Releases](https://github.com/amir-yaghoubi/alonak/releases) دانلود کنید، یا خودتان بسازید (بخش [توسعه](#development)).
 2. آن را در پوشه‌ای که نگه می‌دارید از حالت فشرده خارج کنید. کروم افزونه را از همین پوشه می‌خواند؛ پاکش نکنید.
 3. `chrome://extensions` را باز کنید و **Developer mode** را (بالا سمت راست) روشن کنید.
 4. **Load unpacked** را بزنید و همان پوشه را انتخاب کنید.
@@ -70,7 +70,7 @@
 
 وقتی نسخهٔ تازهٔ آلونک اسکریپت تازه لازم دارد:
 
-1. فایل `Code.gs` تازه را از سازندهٔ افزونه بگیرید، یا با `pnpm build:script` بسازید (خروجی: `dist/apps-script/Code.gs`).
+1. فایل `Code.gs` تازه را از همان نسخه در [صفحهٔ Releases](https://github.com/amir-yaghoubi/alonak/releases) دانلود کنید، یا با `pnpm build:script` بسازید (خروجی: `dist/apps-script/Code.gs`).
 2. در **Extensions > Apps Script** همهٔ محتوای `Code.gs` را با فایل تازه جایگزین و ذخیره کنید.
 3. **Deploy > Manage deployments**، روی مداد (Edit) بزنید، در **Version** گزینهٔ **New version** را انتخاب و **Deploy** کنید. آدرس `/exec` عوض نمی‌شود.
 
@@ -126,6 +126,17 @@ pnpm build       # خروجی در .output/chrome-mv3
 | `pnpm fixtures:capture name=token …` | پاسخ‌های زندهٔ دیوار را در `tests/fixtures/divar/` ذخیره می‌کند (اطلاعات تماس حذف می‌شود). `--html` صفحهٔ آگهی را ذخیره می‌کند و `--strip-optional` فیلدهای اختیاری را حذف می‌کند. |
 
 pre-commit hook دستورهای `pnpm typecheck` و `pnpm test` را اجرا می‌کند.
+
+### CI و انتشار نسخه
+
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) روی هر push به `main` و هر pull request اجرا می‌شود: typecheck، تست‌ها، `pnpm zip` و `pnpm build:script`. فایل zip و `Code.gs` تا ۱۴ روز به‌صورت artifact نگه داشته می‌شوند.
+- **Release** ([.github/workflows/release.yml](.github/workflows/release.yml)) با push شدن تگی به شکل `v*.*.*` اجرا می‌شود. بررسی می‌کند تگ با `version` در `package.json` یکی باشد، همان بررسی‌ها را اجرا می‌کند و یک GitHub release با فایل‌های `alonak-<version>-chrome.zip` و `Code.gs` منتشر می‌کند. تگ‌های پسونددار مثل `v0.2.0-beta.1` به‌صورت pre-release منتشر می‌شوند.
+
+برای انتشار نسخهٔ تازه:
+
+1. [docs/release-checklist.md](docs/release-checklist.md) را مرحله‌به‌مرحله انجام دهید.
+2. نسخه را بالا ببرید و تگ بزنید: `npm version 0.2.0 -m "release: v%s"` (این دستور `package.json` را تغییر می‌دهد، commit می‌کند و تگ `v0.2.0` را می‌سازد).
+3. commit و تگ را push کنید: `git push origin main --follow-tags`.
 
 ### ساختار پروژه
 

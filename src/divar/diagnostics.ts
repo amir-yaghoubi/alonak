@@ -2,7 +2,7 @@ import { storage } from 'wxt/utils/storage';
 import type { DivarBroken } from './brokenState';
 
 /** Where to get a new version of the (unpacked) extension; placeholder until the repo is public. */
-export const DEFAULT_UPDATE_URL = 'https://github.com/alonak/alonak/releases';
+export const DEFAULT_UPDATE_URL = 'https://github.com/amir-yaghoubi/alonak/releases';
 
 /** `updateUrl` in storage.sync (spec §6): the "where to get the new version" link (§7.4). */
 export const updateUrlItem = storage.defineItem<string>('sync:updateUrl', { fallback: DEFAULT_UPDATE_URL });

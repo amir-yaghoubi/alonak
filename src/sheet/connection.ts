@@ -12,7 +12,7 @@ import { EMPTY_SAVED_STATE, savedStateFromList, type SavedState } from './savedS
  * Where the renter's setup guide (docs/setup-guide.md) is published.
  * TODO(maintainer): point at the published guide once the repo has a public home.
  */
-export const SETUP_GUIDE_URL = 'https://github.com/alonak/alonak/blob/main/docs/setup-guide.md';
+export const SETUP_GUIDE_URL = 'https://github.com/amir-yaghoubi/alonak/blob/main/docs/setup-guide.md';
 /** Where to get the current Code.gs after a schema major change. */
 export const SCRIPT_UPDATE_URL = `${SETUP_GUIDE_URL}#update-the-script`;
 
