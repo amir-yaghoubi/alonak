@@ -130,9 +130,9 @@ describe('save, Note and unsave (spec §8.5)', () => {
 
 describe('non-retryable failures', () => {
   it('a schema major mismatch blocks the write: nothing is queued or written', async () => {
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     const out = await writer.write({ kind: 'save', token: 'AaBb12', listing: L });
-    expect(out).toMatchObject({ status: 'error', error: { kind: 'schema_mismatch', scriptVersion: '2.0' } });
+    expect(out).toMatchObject({ status: 'error', error: { kind: 'schema_mismatch', scriptVersion: '3.0' } });
     expect(await outboxItem.getValue()).toEqual({});
     expect(h.store.writes).toBe(0);
   });
@@ -228,10 +228,10 @@ describe('the outbox (spec §8.5)', () => {
   it('a drain keeps entries on a schema mismatch until the script is updated', async () => {
     h.fail('network');
     await writer.write({ kind: 'save', token: 'AaBb12', listing: L });
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     await writer.drain();
     expect(Object.keys(await outboxItem.getValue())).toEqual(['AaBb12']);
-    h.env.schemaVersion = '1.0';
+    h.env.schemaVersion = '2.0';
     await writer.drain();
     expect(await outboxItem.getValue()).toEqual({});
   });
@@ -239,7 +239,7 @@ describe('the outbox (spec §8.5)', () => {
   it('a failed write leaves an earlier pending entry alone', async () => {
     h.fail('network');
     await writer.write({ kind: 'note', token: 'AaBb12', listing: L, note: 'kept' });
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     await writer.write({ kind: 'unsave', token: 'AaBb12' });
     expect((await outboxItem.getValue()).AaBb12).toMatchObject({ type: 'note', note: 'kept' });
   });

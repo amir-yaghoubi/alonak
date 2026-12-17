@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applySave,
+  commissionConversionHint,
   dollarHint,
   formatField,
   formTextsFrom,
@@ -26,15 +27,16 @@ describe('parseField: digits and separators (spec §7.1)', () => {
     ['leaseTermMonths', '1', 1],
     ['leaseTermMonths', '36', 36],
     // Percent fields are entered as percent and stored as fractions.
-    ['depositCommissionRate', '0.5', 0.005],
-    ['depositCommissionRate', '۰٫۵', 0.005],
-    ['depositCommissionRate', '۰٫۵٪', 0.005],
-    ['depositCommissionRate', '0.25%', 0.0025],
-    ['depositCommissionRate', '0', 0],
-    ['depositCommissionRate', '5', 0.05],
-    ['rentCommissionRate', '25', 0.25],
-    ['rentCommissionRate', '100', 1],
-    ['rentCommissionRate', '12.5', 0.125],
+    ['commissionConversionRate', '3', 0.03],
+    ['commissionConversionRate', '۳', 0.03],
+    ['commissionConversionRate', '۲٫۵٪', 0.025],
+    ['commissionConversionRate', '0.25%', 0.0025],
+    ['commissionConversionRate', '0', 0],
+    ['commissionConversionRate', '10', 0.1],
+    ['commissionShare', '25', 0.25],
+    ['commissionShare', '100', 1],
+    ['commissionShare', '33.33', 0.3333],
+    ['commissionShare', '0', 0],
     ['vatRate', '۱۰', 0.1],
     ['vatRate', '30', 0.3],
     ['vatRate', '0', 0],
@@ -54,10 +56,11 @@ describe('parseField: digits and separators (spec §7.1)', () => {
     ['leaseTermMonths', '0', 'بین ۱ و ۳۶ ماه'],
     ['leaseTermMonths', '37', 'بین ۱ و ۳۶ ماه'],
     ['leaseTermMonths', '12.5', 'باید عدد صحیح باشد'],
-    ['depositCommissionRate', '5.01', 'بین ۰ و ۵ درصد'],
-    ['depositCommissionRate', '-1', 'بین ۰ و ۵ درصد'],
-    ['depositCommissionRate', '0.005', 'حداکثر دو رقم اعشار'],
-    ['rentCommissionRate', '101', 'بین ۰ و ۱۰۰ درصد'],
+    ['commissionConversionRate', '10.01', 'بین ۰ و ۱۰ درصد'],
+    ['commissionConversionRate', '-1', 'بین ۰ و ۱۰ درصد'],
+    ['commissionConversionRate', '0.005', 'حداکثر دو رقم اعشار'],
+    ['commissionShare', '101', 'بین ۰ و ۱۰۰ درصد'],
+    ['commissionShare', '33.333', 'حداکثر دو رقم اعشار'],
     ['vatRate', '31', 'بین ۰ و ۳۰ درصد'],
     ['vatRate', '۱۰٪٪', 'عدد معتبر نیست'],
   ])('%s %j is rejected with %s', (key, text, error) => {
@@ -70,20 +73,22 @@ describe('formatField: reformat on blur', () => {
     ['dollarRateNow', 293_000, '۲۹۳٬۰۰۰'],
     ['dollarRate12m', 100_000_000, '۱۰۰٬۰۰۰٬۰۰۰'],
     ['leaseTermMonths', 12, '۱۲'],
-    ['depositCommissionRate', 0.005, '۰٫۵'],
-    ['depositCommissionRate', 0.0025, '۰٫۲۵'],
-    ['rentCommissionRate', 0.25, '۲۵'],
-    ['rentCommissionRate', 0.125, '۱۲٫۵'],
+    ['commissionConversionRate', 0.03, '۳'],
+    ['commissionConversionRate', 0.0025, '۰٫۲۵'],
+    ['commissionShare', 0.25, '۲۵'],
+    ['commissionShare', 0.125, '۱۲٫۵'],
+    ['commissionShare', 1 / 3, '۳۳٫۳۳'],
     ['vatRate', 0.1, '۱۰'],
     ['vatRate', 0, '۰'],
   ])('%s %d → %s', (key, value, text) => {
     expect(formatField(key, value)).toBe(text);
   });
 
-  it('round-trips every default', () => {
+  it('round-trips every default (Commission share to its two shown decimals)', () => {
     const texts = formTextsFrom(DEFAULT_COST_SETTINGS);
     for (const [key, text] of Object.entries(texts) as [FieldKey, string][]) {
-      expect(parseField(key, text)).toEqual({ ok: true, value: DEFAULT_COST_SETTINGS[key] });
+      const want = key === 'commissionShare' ? 0.3333 : DEFAULT_COST_SETTINGS[key];
+      expect(parseField(key, text)).toEqual({ ok: true, value: want });
     }
   });
 });
@@ -107,7 +112,7 @@ describe('dollarHint', () => {
 describe('validateForm', () => {
   it('returns the Cost settings when every field is valid', () => {
     const r = validateForm(formTextsFrom(DEFAULT_COST_SETTINGS));
-    expect(r).toEqual({ ok: true, values: DEFAULT_COST_SETTINGS, errors: {} });
+    expect(r).toEqual({ ok: true, values: { ...DEFAULT_COST_SETTINGS, commissionShare: 0.3333 }, errors: {} });
   });
 
   it('any invalid field blocks save and reports per field', () => {
@@ -145,7 +150,7 @@ describe('applySave: dollarEditedAt (spec §7.2)', () => {
     expect(next[key]).toBe(700_000);
   });
 
-  it.each(['leaseTermMonths', 'depositCommissionRate', 'rentCommissionRate', 'vatRate'] as const)(
+  it.each(['leaseTermMonths', 'commissionConversionRate', 'commissionShare', 'vatRate'] as const)(
     'a %s change keeps the stamp',
     (key) => {
       const next = applySave(prev, { ...DEFAULT_COST_SETTINGS, [key]: 0 }, now);
@@ -153,6 +158,35 @@ describe('applySave: dollarEditedAt (spec §7.2)', () => {
       expect(next[key]).toBe(0);
     },
   );
+});
+
+describe('a rounded percent (Commission share 1/3 shown as ۳۳٫۳۳)', () => {
+  const saved: StoredCostSettings = { ...COST_SETTINGS_FALLBACK };
+
+  it('is not a change: the form is clean and save keeps the exact 1/3', () => {
+    const texts = formTextsFrom(saved);
+    expect(texts.commissionShare).toBe('۳۳٫۳۳');
+    expect(isDirty(texts, saved)).toBe(false);
+    const v = validateForm({ ...texts, leaseTermMonths: '24' });
+    expect(v.ok).toBe(true);
+    const next = applySave(saved, v.values!, new Date());
+    expect(next.commissionShare).toBe(1 / 3);
+    expect(next.leaseTermMonths).toBe(24);
+  });
+
+  it('a real edit is a change', () => {
+    const texts = { ...formTextsFrom(saved), commissionShare: '25' };
+    expect(isDirty(texts, saved)).toBe(true);
+    expect(applySave(saved, validateForm(texts).values!, new Date()).commissionShare).toBe(0.25);
+  });
+});
+
+describe('commissionConversionHint', () => {
+  it('shows the rent one million of Deposit counts as', () => {
+    expect(commissionConversionHint('3')).toBe('= ۳۰ هزار تومان اجاره به ازای هر ۱ میلیون ودیعه');
+    expect(commissionConversionHint('۲٫۵')).toBe('= ۲۵ هزار تومان اجاره به ازای هر ۱ میلیون ودیعه');
+    expect(commissionConversionHint('abc')).toBeNull();
+  });
 });
 
 describe('resetToDefaults', () => {

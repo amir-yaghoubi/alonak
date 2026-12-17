@@ -100,7 +100,7 @@ describe('ListBand (spec §5.2, §5.4)', () => {
     render({ load: async () => ok('fixed-split'), settings });
     await settle();
     const before = target.querySelector('.al-head')!.textContent;
-    settings.set({ ...COST_SETTINGS_FALLBACK, rentCommissionRate: 1 });
+    settings.set({ ...COST_SETTINGS_FALLBACK, commissionShare: 1 });
     flushSync();
     expect(target.querySelector('.al-head')!.textContent).not.toBe(before);
   });

@@ -115,18 +115,18 @@ describe('sheet client → script core (contract)', () => {
 
   it('a newer script major is schema_mismatch, and nothing is written', async () => {
     const h = createSheetHarness();
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     expect(await h.client.call(h.connection, 'list', {})).toEqual({
       ok: false,
-      error: { kind: 'schema_mismatch', scriptVersion: '2.0', detail: expect.any(String) },
+      error: { kind: 'schema_mismatch', scriptVersion: '3.0', detail: expect.any(String) },
     });
     expect(h.store.writes).toBe(0);
   });
 
   it('a newer minor is accepted', async () => {
     const h = createSheetHarness();
-    h.env.schemaVersion = '1.3';
-    expect(await h.client.call(h.connection, 'ping', {})).toMatchObject({ ok: true, data: { schemaVersion: '1.3' } });
+    h.env.schemaVersion = '2.3';
+    expect(await h.client.call(h.connection, 'ping', {})).toMatchObject({ ok: true, data: { schemaVersion: '2.3' } });
   });
 
   it('a ping answered by a script that skipped the check but reports another major is schema_mismatch', async () => {

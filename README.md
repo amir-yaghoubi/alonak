@@ -58,7 +58,7 @@ Click the Alonak icon in the toolbar to open the settings page. Under **تنظی
 |---|---|---|
 | مدت اجاره (Lease term) | How many months you expect to rent | 12 |
 | سناریوی نرخ دلار (Dollar rate scenario) | Toman per dollar now, in 6 months, and in 12 months. This is the only source of inflation in the model. | 293,000 / 450,000 / 600,000 |
-| کمیسیون (Commission) | Your share of the agent fee on the Deposit and on the Monthly rent, plus VAT | 0.5% of Deposit, 25% of one month's rent, 10% VAT |
+| کمیسیون (Commission) | The customary rate: the Deposit is converted to rent (every 1M toman of Deposit counts as 30,000 toman of rent) and added to the Monthly rent; you pay a third of that, plus VAT. Set the share to 0 for a Listing without an agent. | 3% a month (30,000 per 1M), a third, 10% VAT |
 
 Every figure on Divar updates when you save. If a sheet is connected, its cost columns are recalculated too.
 
@@ -96,6 +96,7 @@ When a new Alonak version needs a newer script:
 
    Do not create a **New deployment**: it gives you a new URL, and you would have to enter it in the extension again.
 4. Click **تست اتصال** in the extension's settings.
+5. If the Summary tab shows `—` for some assumptions (after the Commission settings changed in sheet version 2.0), run **آلونک > قالب‌بندی شیت** once to rebuild it.
 
 **آلونک > قالب‌بندی شیت** (Format sheet) applies the layout, colours, number formats and a Summary tab. It is safe to run again and does not change your data.
 

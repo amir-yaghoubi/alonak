@@ -20,10 +20,29 @@ export const COST_SETTINGS_FALLBACK: StoredCostSettings = {
  * version on first read. To change the shape: bump this, and add
  * `[newVersion]: (old) => newShape` below.
  */
-export const COST_SETTINGS_VERSION = 1;
+export const COST_SETTINGS_VERSION = 2;
+
+/**
+ * v1 → v2: the two Commission rates (a share of the Deposit and of one Monthly
+ * rent) become the customary rule: Commission conversion rate and Commission share.
+ * v1 rates do not map onto it, so the v2 defaults apply, except that a renter who
+ * had zeroed both rates (no agent) keeps a zero Commission.
+ */
+export function migrateCostSettingsV2(old: any): StoredCostSettings {
+  const { depositCommissionRate, rentCommissionRate, ...rest } = (old ?? {}) as Record<string, unknown>;
+  const noAgent = depositCommissionRate === 0 && rentCommissionRate === 0;
+  return {
+    ...COST_SETTINGS_FALLBACK,
+    ...(rest as Partial<StoredCostSettings>),
+    commissionConversionRate: DEFAULT_COST_SETTINGS.commissionConversionRate,
+    commissionShare: noAgent ? 0 : DEFAULT_COST_SETTINGS.commissionShare,
+  };
+}
 
 /** Migration hook: version → function taking the previous version's value. */
-export const COST_SETTINGS_MIGRATIONS: Record<number, (old: any) => StoredCostSettings> = {};
+export const COST_SETTINGS_MIGRATIONS: Record<number, (old: any) => StoredCostSettings> = {
+  2: migrateCostSettingsV2,
+};
 
 /** `costSettings` in storage.sync (spec §6). Validation lives in `costForm.ts`. */
 export const costSettingsItem = storage.defineItem<StoredCostSettings>('sync:costSettings', {

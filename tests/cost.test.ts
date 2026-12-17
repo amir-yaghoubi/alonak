@@ -34,33 +34,40 @@ describe('dollarRate (piecewise geometric, spec §3.2)', () => {
 });
 
 describe('computeRealCost golden cases (spec §3.3, research/reference-sheet.md)', () => {
-  it('D = 700M, R = 45M at defaults gives 63.2M/month', () => {
+  it('D = 700M, R = 45M at defaults gives 63.9M/month', () => {
     const c = computeRealCost(defaults, { deposit: 700 * M, rent: 45 * M });
     expect(inMillions(c.realRent)).toBe(384.0);
-    // The reference sheet's Commission (16.2M) is unchanged by the model.
-    expect(inMillions(c.commission)).toBe(16.2);
+    // Customary Commission: (45M + 700 × 30,000) / 3 × 1.1 = 24.2M.
+    expect(inMillions(c.commission)).toBe(24.2);
     // The reference sheet's erosion is 358M; same formula at T = 12.
     expect(inMillions(c.depositErosion)).toBe(358.2);
-    // The reference sheet's 914M becomes 758.3M because rent is deflated.
-    expect(inMillions(c.realCost)).toBe(758.3);
-    expect(inMillions(c.realMonthly)).toBe(63.2);
-    expect(Math.round(c.realMonthlyDollars)).toBe(216);
+    // Rent is deflated, so this is well below the reference sheet's 914M.
+    expect(inMillions(c.realCost)).toBe(766.3);
+    expect(inMillions(c.realMonthly)).toBe(63.9);
+    expect(Math.round(c.realMonthlyDollars)).toBe(218);
   });
 
   it.each([
     // deposit, rent, realMonthly (M); expected values computed independently in Python
-    [300 * M, 17 * M, 25.4],
-    [1500 * M, 50 * M, 101.3],
-    [2100 * M, 0, 90.5],
+    [300 * M, 17 * M, 25.7],
+    [1500 * M, 50 * M, 102.4],
+    [2100 * M, 0, 91.5],
   ])('D = %d, R = %d', (deposit, rent, monthly) => {
     const c = computeRealCost(defaults, { deposit, rent });
     expect(inMillions(c.realMonthly)).toBe(monthly);
   });
 
-  it('full Deposit (rent 0) has only Deposit Commission and erosion', () => {
+  it('full Deposit (rent 0): the Deposit alone is converted to rent for the Commission', () => {
     const c = computeRealCost(defaults, { deposit: 1000 * M, rent: 0 });
     expect(c.realRent).toBe(0);
-    expect(c.commission).toBeCloseTo(1000 * M * 0.005 * 1.1, 6);
+    // 1000M of Deposit = 30M of rent; a third is 10M; plus 10% VAT.
+    expect(c.commission).toBeCloseTo(11 * M, 6);
+  });
+
+  it('Commission: Deposit converted at 30,000 per 1M, added to rent, a third of it, plus VAT', () => {
+    const c = computeRealCost(defaults, { deposit: 200 * M, rent: 9 * M });
+    // 9M + 200 × 30,000 = 15M; 15M / 3 = 5M; 5M × 1.1 = 5.5M.
+    expect(c.commission).toBeCloseTo(5.5 * M, 6);
   });
 
   it('T = 1: rent is not deflated in month 0', () => {
@@ -71,8 +78,8 @@ describe('computeRealCost golden cases (spec §3.3, research/reference-sheet.md)
 });
 
 describe('computeRealCost properties (spec §3.6)', () => {
-  it('zero Commission rates give zero Commission', () => {
-    const s = { ...defaults, depositCommissionRate: 0, rentCommissionRate: 0 };
+  it('a zero Commission share gives zero Commission', () => {
+    const s = { ...defaults, commissionShare: 0 };
     for (const [deposit, rent] of [[700 * M, 45 * M], [0, 10 * M], [5000 * M, 0]] as const) {
       expect(computeRealCost(s, { deposit, rent }).commission).toBe(0);
     }

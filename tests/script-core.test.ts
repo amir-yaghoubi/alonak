@@ -133,13 +133,13 @@ describe('readMeta', () => {
     const s = DEFAULT_COST_SETTINGS;
     expect(
       readMeta([
-        ['schemaVersion', '1.0'],
+        ['schemaVersion', '2.0'],
         ['leaseTermMonths', s.leaseTermMonths],
         ['dollarRateNow', s.dollarRateNow],
         ['dollarRate6m', s.dollarRate6m],
         ['dollarRate12m', s.dollarRate12m],
-        ['depositCommissionRate', s.depositCommissionRate],
-        ['rentCommissionRate', s.rentCommissionRate],
+        ['commissionConversionRate', s.commissionConversionRate],
+        ['commissionShare', s.commissionShare],
         ['vatRate', s.vatRate],
         ['lastRecomputeAt', NOW],
       ]),
@@ -148,7 +148,7 @@ describe('readMeta', () => {
 
   it('is null when the snapshot is missing or incomplete', () => {
     expect(readMeta(null)).toBeNull();
-    expect(readMeta([['schemaVersion', '1.0']])).toBeNull();
+    expect(readMeta([['schemaVersion', '2.0']])).toBeNull();
   });
 });
 
@@ -171,14 +171,14 @@ describe('handleRequest: envelope, secret and schema version', () => {
   });
 
   it('answers schema_mismatch on a different major, with its own version', () => {
-    expect(call(env(), { action: 'ping', schemaVersion: '2.0' })).toEqual({
+    expect(call(env(), { action: 'ping', schemaVersion: '3.0' })).toEqual({
       ok: false,
       error: { code: 'schema_mismatch', message: expect.any(String), scriptVersion: SCHEMA_VERSION },
     });
   });
 
   it('accepts a different minor', () => {
-    expect(call(env(), { action: 'ping', schemaVersion: '1.7' })).toMatchObject({ ok: true });
+    expect(call(env(), { action: 'ping', schemaVersion: '2.7' })).toMatchObject({ ok: true });
   });
 
   it('rejects an unknown action', () => {
@@ -218,7 +218,7 @@ describe('ping', () => {
     const s = DEFAULT_COST_SETTINGS;
     const store = createMemoryStore({
       meta: [
-        ['schemaVersion', '1.0'],
+        ['schemaVersion', '2.0'],
         ...Object.entries(s),
         ['lastRecomputeAt', '2026-12-18T08:00:00.000Z'],
       ] as Cell[][],

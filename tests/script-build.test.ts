@@ -190,8 +190,8 @@ describe('Code.gs build', () => {
       dollarRateNow: 1,
       dollarRate6m: 2,
       dollarRate12m: 3,
-      depositCommissionRate: 0.005,
-      rentCommissionRate: 0.25,
+      commissionConversionRate: 0.03,
+      commissionShare: 1 / 3,
       vatRate: 0.1,
     };
     const figures = {

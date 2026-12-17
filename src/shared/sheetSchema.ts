@@ -10,7 +10,7 @@ import type { CostSettings } from '@/src/cost/model';
 import type { PriceInputs, SentinelKind } from '@/src/divar/types';
 
 /** `major.minor`. A minor difference is accepted; a major difference blocks every call. */
-export const SCHEMA_VERSION = '1.0';
+export const SCHEMA_VERSION = '2.0';
 
 /** One column of the first tab: its key and its Persian header (spec §8.2, in order). */
 export const SHEET_COLUMNS = [
@@ -79,8 +79,8 @@ export const META_KEYS = [
   'dollarRateNow',
   'dollarRate6m',
   'dollarRate12m',
-  'depositCommissionRate',
-  'rentCommissionRate',
+  'commissionConversionRate',
+  'commissionShare',
   'vatRate',
   'lastRecomputeAt',
 ] as const;
@@ -93,8 +93,8 @@ export const COST_SETTING_KEYS = [
   'dollarRateNow',
   'dollarRate6m',
   'dollarRate12m',
-  'depositCommissionRate',
-  'rentCommissionRate',
+  'commissionConversionRate',
+  'commissionShare',
   'vatRate',
 ] as const satisfies readonly (keyof CostSettings & MetaKey)[];
 

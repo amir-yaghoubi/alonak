@@ -5,7 +5,7 @@
  *   const h = createSheetHarness({ main: [[...headers], [...row]] });
  *   await h.client.call(h.connection, 'list', {});
  *   h.fail('network');            // the next call rejects like fetch offline
- *   h.env.schemaVersion = '2.0';  // the pasted script is a newer major
+ *   h.env.schemaVersion = '3.0';  // the pasted script is a newer major
  *   h.store.main / h.store.meta   // the sheet after the calls
  *   h.requests                    // every request body the client sent
  */

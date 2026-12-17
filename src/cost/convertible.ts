@@ -41,12 +41,12 @@ export function conversionRate(a: Split, b: Split): number | null {
 
 /** Real cost of one toman of Deposit over the Lease term (erosion + Commission). */
 function costPerTomanOfDeposit(s: CostSettings): number {
-  return 1 - s.dollarRateNow / dollarRate(s, s.leaseTermMonths) + s.depositCommissionRate * (1 + s.vatRate);
+  return 1 - s.dollarRateNow / dollarRate(s, s.leaseTermMonths) + s.commissionConversionRate * s.commissionShare * (1 + s.vatRate);
 }
 
 /** Real cost of one toman of Monthly rent over the Lease term (deflated rent + Commission). */
 function costPerTomanOfMonthlyRent(s: CostSettings): number {
-  return rentDeflationSum(s) + s.rentCommissionRate * (1 + s.vatRate);
+  return rentDeflationSum(s) + s.commissionShare * (1 + s.vatRate);
 }
 
 /**

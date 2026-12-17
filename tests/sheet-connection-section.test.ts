@@ -77,7 +77,7 @@ describe('SheetConnectionSection', () => {
     type('url', EXEC_URL);
     type('secret', h.connection.secret);
     await submit();
-    expect(status()).toContain('وصل است به «خانه‌یابی» (نسخهٔ شیت ۱٫۰)');
+    expect(status()).toContain('وصل است به «خانه‌یابی» (نسخهٔ شیت ۲٫۰)');
     expect(status()).toContain('۱ ردیف');
     expect(await sheetConnectionItem.getValue()).toEqual(h.connection);
     expect(Object.keys((await savedStateItem.getValue()).rows)).toEqual(['tok1']);
@@ -102,12 +102,12 @@ describe('SheetConnectionSection', () => {
   });
 
   it('a schema major mismatch links to the new script', async () => {
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     await render();
     type('url', EXEC_URL);
     type('secret', h.connection.secret);
     await submit();
-    expect(status()).toContain('(۲٫۰)');
+    expect(status()).toContain('(۳٫۰)');
     expect(target.querySelector('[data-testid="sheet-status"] a')?.textContent).toBe('دریافت اسکریپت تازه');
   });
 

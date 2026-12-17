@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import {
     applySave,
+    commissionConversionHint,
     dollarHint,
     formatField,
     formTextsFrom,
@@ -105,8 +106,8 @@
     { key: 'dollarRate12m', label: 'دلار ۱۲ ماه بعد', unit: 'تومان' },
   ];
   const commissionFields: FieldDef[] = [
-    { key: 'depositCommissionRate', label: 'کمیسیون ودیعه', unit: '٪ ودیعه' },
-    { key: 'rentCommissionRate', label: 'کمیسیون اجاره', unit: '٪ یک ماه اجاره' },
+    { key: 'commissionConversionRate', label: 'تبدیل ودیعه به اجاره', unit: '٪ در ماه' },
+    { key: 'commissionShare', label: 'سهم شما از کمیسیون', unit: '٪ اجارهٔ معادل' },
     { key: 'vatRate', label: 'مالیات بر ارزش افزودهٔ کمیسیون', unit: '٪' },
   ];
 </script>
@@ -162,8 +163,14 @@
 
       <fieldset>
         <legend>کمیسیون</legend>
-        {#each commissionFields as f (f.key)}{@render field(f, null)}{/each}
-        <p class="help">برای آگهی‌های بدون مشاور املاک، هر دو نرخ کمیسیون را صفر کنید.</p>
+        <p class="help">
+          طبق نرخ عرف، ودیعه به اجاره تبدیل و با اجاره جمع می‌شود (هر ۱ میلیون تومان ودیعه = ۳۰ هزار تومان اجاره)؛
+          یک‌سوم این اجارهٔ معادل کمیسیون شماست و مالیات بر ارزش افزوده به آن اضافه می‌شود.
+        </p>
+        {#each commissionFields as f (f.key)}
+          {@render field(f, f.key === 'commissionConversionRate' ? commissionConversionHint(texts[f.key]) : null)}
+        {/each}
+        <p class="help">برای آگهی‌های بدون مشاور املاک، سهم کمیسیون را صفر کنید.</p>
       </fieldset>
 
       <div class="actions">

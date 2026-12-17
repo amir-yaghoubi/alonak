@@ -13,10 +13,13 @@ export interface CostSettings {
   dollarRate6m: number;
   /** Dollar rate in 12 months r12. */
   dollarRate12m: number;
-  /** Renter's Commission share, as a fraction of the Deposit. */
-  depositCommissionRate: number;
-  /** Renter's Commission share, as a fraction of one Monthly rent. */
-  rentCommissionRate: number;
+  /**
+   * Commission conversion rate: the Monthly rent one toman of Deposit counts as when
+   * the Commission is worked out, as a fraction per month (0.03 = 30,000 toman per 1M).
+   */
+  commissionConversionRate: number;
+  /** Commission share: the fraction of one Equivalent monthly rent the renter pays (1/3). */
+  commissionShare: number;
   /** VAT on the Commission, as a fraction. */
   vatRate: number;
 }
@@ -57,18 +60,31 @@ export function rentDeflationSum(s: CostSettings): number {
   return sum;
 }
 
+/** Equivalent monthly rent: the Monthly rent plus the Deposit converted at the Commission conversion rate. */
+export function equivalentMonthlyRent(s: CostSettings, split: Split): number {
+  return split.rent + split.deposit * s.commissionConversionRate;
+}
+
+/**
+ * Commission, VAT included: the Commission share of one Equivalent monthly rent,
+ * plus VAT (the customary rate: every 1M of Deposit counts as 30,000 of rent, and
+ * the renter pays a third of the total).
+ */
+export function commission(s: CostSettings, split: Split): number {
+  return equivalentMonthlyRent(s, split) * s.commissionShare * (1 + s.vatRate);
+}
+
 /** Real cost of one Deposit / Monthly rent split (spec §3.3). */
 export function computeRealCost(s: CostSettings, split: Split): RealCost {
   const T = s.leaseTermMonths;
   const realRent = split.rent * rentDeflationSum(s);
-  const commission =
-    (split.deposit * s.depositCommissionRate + split.rent * s.rentCommissionRate) * (1 + s.vatRate);
+  const fee = commission(s, split);
   const depositErosion = split.deposit * (1 - s.dollarRateNow / dollarRate(s, T));
-  const realCost = realRent + commission + depositErosion;
+  const realCost = realRent + fee + depositErosion;
   const realMonthly = realCost / T;
   return {
     realRent,
-    commission,
+    commission: fee,
     depositErosion,
     realCost,
     realMonthly,

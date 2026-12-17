@@ -43,7 +43,8 @@ describe('CostSettingsSection', () => {
   it('shows the stored settings formatted', async () => {
     await render();
     expect(input('dollarRateNow').value).toBe('۲۹۳٬۰۰۰');
-    expect(input('depositCommissionRate').value).toBe('۰٫۵');
+    expect(input('commissionConversionRate').value).toBe('۳');
+    expect(input('commissionShare').value).toBe('۳۳٫۳۳');
     expect(button('ذخیره').disabled).toBe(true);
   });
 

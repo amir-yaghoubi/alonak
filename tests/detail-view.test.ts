@@ -20,14 +20,14 @@ describe('detailFigures', () => {
   it('formats the golden case', () => {
     expect(detailFigures(golden, COST_SETTINGS_FALLBACK)).toEqual({
       kind: 'figures',
-      headline: '۶۳٫۲ میلیون',
-      dollars: '۲۱۶',
+      headline: '۶۳٫۹ میلیون',
+      dollars: '۲۱۸',
       perM2: '۰٫۹ میلیون',
-      total: '۷۵۸٫۳ میلیون',
+      total: '۷۶۶٫۳ میلیون',
       term: '۱۲ ماه',
       breakdown: [
         { label: 'اجارهٔ واقعی', value: '۳۸۴٫۰ میلیون' },
-        { label: 'کمیسیون', value: '۱۶٫۲ میلیون' },
+        { label: 'کمیسیون', value: '۲۴٫۲ میلیون' },
         { label: 'فرسایش ودیعه', value: '۳۵۸٫۲ میلیون' },
       ],
       convertible: null,
@@ -42,7 +42,7 @@ describe('detailFigures', () => {
   it('recomputes for other Cost settings', () => {
     const f = detailFigures(golden, { ...COST_SETTINGS_FALLBACK, leaseTermMonths: 24 });
     expect(f.kind === 'figures' && f.term).toBe('۲۴ ماه');
-    expect(f.kind === 'figures' && f.headline).not.toBe('۶۳٫۲ میلیون');
+    expect(f.kind === 'figures' && f.headline).not.toBe('۶۳٫۹ میلیون');
   });
 
   it('shows the reason for a price sentinel', () => {
@@ -59,12 +59,12 @@ describe('detailFigures for Convertible Listings', () => {
     const f = detailFigures(listing('convertible-slider'), COST_SETTINGS_FALLBACK);
     if (f.kind !== 'figures') throw new Error(f.kind);
     // The headline is the advertised split.
-    expect(f.headline).toBe('۳۵٫۶ میلیون');
+    expect(f.headline).toBe('۳۶٫۰ میلیون');
     expect(f.convertible).toEqual({
       rows: [
-        { label: 'آگهی', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۵٫۶', cheapest: false },
-        { label: 'کم‌ودیعه', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۵٫۶', cheapest: true },
-        { label: 'پرودیعه', deposit: '۵۰۰٫۰', rent: '۲۲٫۰', monthly: '۳۷٫۷', cheapest: false },
+        { label: 'آگهی', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۶٫۰', cheapest: false },
+        { label: 'کم‌ودیعه', deposit: '۴۰۰٫۰', rent: '۲۵٫۰', monthly: '۳۶٫۰', cheapest: true },
+        { label: 'پرودیعه', deposit: '۵۰۰٫۰', rent: '۲۲٫۰', monthly: '۳۸٫۱', cheapest: false },
       ],
       breakEven: 'این مالک: ۳٫۰٪ در ماه · نقطهٔ سربه‌سر شما: ۵٫۹٪',
     });
@@ -91,7 +91,7 @@ describe('detailFigures for Convertible Listings', () => {
   it('a Convertible Listing without a Conversion range in RENT_SLIDER shows only the advertised split', () => {
     const f = detailFigures(listing('convertible-no-slider-edited'), COST_SETTINGS_FALLBACK);
     expect(f.kind === 'figures' && f.convertible).toBeNull();
-    expect(f.kind === 'figures' && f.headline).toBe('۳۵٫۶ میلیون');
+    expect(f.kind === 'figures' && f.headline).toBe('۳۶٫۰ میلیون');
   });
 
   it.each([

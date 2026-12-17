@@ -49,10 +49,10 @@ describe('statusLine', () => {
   it('has a line for every variant', () => {
     expect(statusLine({ kind: 'not-configured' }).text).toContain('وصل نیست');
     expect(statusLine({ kind: 'testing' }).tone).toBe('busy');
-    const connected = statusLine({ kind: 'connected', schemaVersion: '1.0', title: 'خانه' });
+    const connected = statusLine({ kind: 'connected', schemaVersion: '2.0', title: 'خانه' });
     expect(connected).toMatchObject({ tone: 'ok' });
     expect(connected.text).toContain('«خانه»');
-    expect(connected.text).toContain('۱٫۰');
+    expect(connected.text).toContain('۲٫۰');
     expect(statusLine({ kind: 'misconfigured', detail: '' }).text).toContain('استقرار');
     expect(statusLine({ kind: 'bad_secret' }).text).toBe('رمز شیت اشتباه است.');
     const mismatch = statusLine({ kind: 'schema_mismatch', scriptVersion: '2.0' });
@@ -128,10 +128,10 @@ describe('connectSheet (contract)', () => {
 
   it('a script of another major is schema_mismatch', async () => {
     const h = createSheetHarness();
-    h.env.schemaVersion = '2.0';
+    h.env.schemaVersion = '3.0';
     expect((await connectSheet(h.connection, deps(h))).status).toEqual({
       kind: 'schema_mismatch',
-      scriptVersion: '2.0',
+      scriptVersion: '3.0',
     });
     expect(await sheetConnectionItem.getValue()).toBeNull();
   });

@@ -6,8 +6,8 @@ export const DEFAULT_COST_SETTINGS: CostSettings = {
   dollarRateNow: 293_000,
   dollarRate6m: 450_000,
   dollarRate12m: 600_000,
-  depositCommissionRate: 0.005,
-  rentCommissionRate: 0.25,
+  commissionConversionRate: 0.03,
+  commissionShare: 1 / 3,
   vatRate: 0.1,
 };
 

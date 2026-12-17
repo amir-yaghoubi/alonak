@@ -49,8 +49,20 @@ The number of months the renter expects to rent a Listing for; Real cost is comp
 _Avoid_: Contract length, period
 
 **Commission**:
-The renter's share of the real-estate agent fee for a lease, including VAT.
+The renter's share of the real-estate agent fee for a lease, including VAT. By the customary rate it is the Commission share of one Equivalent monthly rent, plus VAT.
 _Avoid_: Agent fee, brokerage
+
+**Equivalent monthly rent**:
+The Monthly rent plus the Deposit converted to rent at the Commission conversion rate; the base the Commission is taken from (اجارهٔ معادل).
+_Avoid_: Total rent, converted rent
+
+**Commission conversion rate**:
+The Monthly rent one toman of Deposit counts as when working out the Commission: by custom 3% per month, i.e. 30,000 toman per 1,000,000 of Deposit. A Cost setting; not the landlord's Conversion rate of a Listing.
+_Avoid_: Conversion rate (that is the landlord's, per Listing)
+
+**Commission share**:
+The fraction of one Equivalent monthly rent the renter pays as Commission before VAT; by custom one third. Zero for a Listing without an agent.
+_Avoid_: Commission rate
 
 **Deposit erosion**:
 The purchasing power the Deposit loses over the Lease term, measured against holding the same money in dollars. It is the whole opportunity cost of the Deposit; no separate interest return is counted.
@@ -69,7 +81,7 @@ Real cost divided by the Lease term; the headline figure on every Info card.
 _Avoid_: Monthly real rent, effective rent
 
 **Cost settings**:
-The renter's configurable inputs to the cost model: Dollar rate scenario, Commission rates, and any other model parameters.
+The renter's configurable inputs to the cost model: Dollar rate scenario, Commission conversion rate and Commission share, VAT, and any other model parameters.
 _Avoid_: Config, preferences
 
 ### Renter side

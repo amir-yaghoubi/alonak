@@ -12,8 +12,8 @@ const hi: Split = { deposit: 500 * M, rent: 22 * M };
 
 describe('breakEvenRate (spec §3.4)', () => {
   it('is ≈ 5.9% per month at the defaults', () => {
-    // 0.517 / 8.81, computed independently in Python: 0.0587207…
-    expect(breakEvenRate(defaults)).toBeCloseTo(0.05872, 5);
+    // 0.5227 / 8.899, computed independently in Python: 0.0587339…
+    expect(breakEvenRate(defaults)).toBeCloseTo(0.05873, 5);
   });
 
   it('is the ratio of cost per toman of Deposit to cost per toman of Monthly rent', () => {
@@ -24,7 +24,7 @@ describe('breakEvenRate (spec §3.4)', () => {
   });
 
   it('is zero with a flat Dollar rate scenario and no Deposit Commission', () => {
-    const flat = { ...defaults, dollarRateNow: 3e5, dollarRate6m: 3e5, dollarRate12m: 3e5, depositCommissionRate: 0 };
+    const flat = { ...defaults, dollarRateNow: 3e5, dollarRate6m: 3e5, dollarRate12m: 3e5, commissionConversionRate: 0 };
     expect(breakEvenRate(flat)).toBeCloseTo(0, 12);
   });
 });
@@ -56,10 +56,10 @@ describe('compareConvertible', () => {
   it('marks the low-Deposit end cheapest for a 3%/month Listing at the defaults', () => {
     const c = compareConvertible(defaults, hi, { lowEnd: adv, highEnd: hi });
     expect(c.cheapest).toBe('low');
-    expect(c.cheapestCost.realMonthly).toBeCloseTo(35.587 * M, -3);
+    expect(c.cheapestCost.realMonthly).toBeCloseTo(35.962 * M, -3);
     expect(c.conversionRate).toBeCloseTo(0.03, 10);
-    expect(c.breakEvenRate).toBeCloseTo(0.05872, 5);
-    // 35.6M vs 37.7M: more than 1% cheaper.
+    expect(c.breakEvenRate).toBeCloseTo(0.05873, 5);
+    // 36.0M vs 38.1M: more than 1% cheaper.
     expect(c.cheaperWhenConverted).toBe(true);
   });
 
@@ -119,7 +119,7 @@ describe('Convertible properties (spec §3.6)', () => {
     { ...defaults, leaseTermMonths: 1 },
     { ...defaults, leaseTermMonths: 36 },
     { ...defaults, dollarRateNow: 600_000, dollarRate6m: 450_000, dollarRate12m: 300_000 },
-    { ...defaults, depositCommissionRate: 0, rentCommissionRate: 0, vatRate: 0 },
+    { ...defaults, commissionShare: 0, vatRate: 0 },
   ];
   const ranges: [Split, Split][] = [
     [{ deposit: 400 * M, rent: 25 * M }, { deposit: 500 * M, rent: 22 * M }],
