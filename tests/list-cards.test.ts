@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBandTracker, discoverListings, findCard, scrollParent, tokenFromHref, type BandHandle } from '@/src/divar/listCards';
+import {
+  createBandTracker,
+  discoverListings,
+  findCard,
+  matchCardSurface,
+  scrollParent,
+  tokenFromHref,
+  type BandHandle,
+} from '@/src/divar/listCards';
 import { loadHtml } from './fixtures';
 
 const FIXTURE_TOKENS = ['waLIOWhb', 'waZsBXTB', 'waiwLzxK', 'waTY9wir', 'wai0bY_B', 'wadcVgmz', 'waVMDUrx'];
@@ -165,5 +173,37 @@ describe('scrollParent', () => {
     document.body.innerHTML = `<div id="col" style="overflow-y:auto"><div><article id="c"></article></div></div><p id="p"></p>`;
     expect(scrollParent(document.getElementById('c')!)?.id).toBe('col');
     expect(scrollParent(document.getElementById('p')!)).toBeNull();
+  });
+});
+
+describe('matchCardSurface: the band joins a see-through card (Divar map slider)', () => {
+  function slide(linkStyle: string, slideStyle = '') {
+    document.body.innerHTML = `
+      <div class="keen-slider__slide" style="${slideStyle}">
+        <a href="/v/slug/wah03wp8" style="${linkStyle}">card</a>
+      </div>`;
+    const card = findCard(document.querySelector('a')!)!;
+    const host = document.createElement('div');
+    card.append(host);
+    matchCardSurface(card, host);
+    return host;
+  }
+
+  it('takes the link surface when the card element is transparent', () => {
+    const host = slide('display:block;background-color:rgb(24, 24, 27);padding:16px;border-radius:8px');
+    expect(host.style.getPropertyValue('--al-band-bg')).toBe('rgb(24, 24, 27)');
+    expect(host.style.getPropertyValue('--al-band-radius')).toBe('8px');
+    expect(host.style.getPropertyValue('--al-band-gap')).toBe('-8px');
+    expect(host.style.getPropertyValue('--al-band-pad')).toBe('16px');
+  });
+
+  it('leaves the band transparent on a card that paints its own background', () => {
+    const host = slide('background-color:rgb(24, 24, 27)', 'background-color:rgb(255, 255, 255)');
+    expect(host.style.getPropertyValue('--al-band-bg')).toBe('');
+  });
+
+  it('leaves the band alone when nothing under the card paints', () => {
+    const host = slide('padding:16px');
+    expect(host.style.getPropertyValue('--al-band-bg')).toBe('');
   });
 });

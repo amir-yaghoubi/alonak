@@ -60,6 +60,44 @@ export function discoverListings(root: ParentNode): Map<string, Element> {
   return found;
 }
 
+/** True when a computed colour paints something (not `transparent`, alpha above 0). */
+function paints(color: string): boolean {
+  if (!color || color === 'transparent') return false;
+  const m = /rgba?\(([^)]*)\)/.exec(color);
+  if (!m) return true;
+  const parts = m[1]!.split(/[\s,/]+/).filter(Boolean);
+  return parts.length < 4 || parseFloat(parts[3]!) > 0;
+}
+
+/** The custom properties `matchCardSurface` sets on a band host; the band's CSS reads them. */
+const SURFACE_PROPS = ['--al-band-bg', '--al-band-radius', '--al-band-gap', '--al-band-pad'] as const;
+
+/**
+ * Make the band look like part of its card when the card element itself is see-through.
+ * On Divar's map the card we find is a transparent slider slide, and the visible card
+ * surface is the Listing link inside it: the band then sits below that surface, on the
+ * map. In that case the band takes the surface's background, bottom radius and side
+ * padding, and tucks up into its bottom padding so the two read as one card. Divar's
+ * own elements are never changed. Call again after the card or the theme changes.
+ */
+export function matchCardSurface(card: Element, host: HTMLElement): void {
+  for (const prop of SURFACE_PROPS) host.style.removeProperty(prop);
+  const view = card.ownerDocument.defaultView;
+  if (!view || paints(view.getComputedStyle(card).backgroundColor)) return;
+  const surface = [...card.children].find(
+    (c) => c !== host && (c.matches(LISTING_LINK) || c.querySelector(LISTING_LINK)),
+  );
+  if (!surface) return;
+  const style = view.getComputedStyle(surface);
+  if (!paints(style.backgroundColor)) return;
+  const radius = style.borderBottomLeftRadius || '0px';
+  const overlap = Math.min(parseFloat(radius) || 0, parseFloat(style.paddingBottom) || 0);
+  host.style.setProperty('--al-band-bg', style.backgroundColor);
+  host.style.setProperty('--al-band-radius', radius);
+  host.style.setProperty('--al-band-gap', `${-overlap}px`);
+  host.style.setProperty('--al-band-pad', style.paddingLeft || '12px');
+}
+
 /** A mounted band: its host element (placed by the tracker) and how to tear it down. */
 export interface BandHandle {
   host: Element;
@@ -69,7 +107,10 @@ export interface BandHandle {
 export interface BandTrackerOptions {
   /** Create the band for a token. The tracker inserts `host` into the card. */
   mount: (token: string, card: Element) => BandHandle;
-  /** Insert the host into its card; defaults to the card's end, below Divar's content. */
+  /**
+   * Insert the host into its card; defaults to the card's end, below Divar's content,
+   * matched to the card's surface (`matchCardSurface`).
+   */
   place?: (card: Element, host: Element) => void;
 }
 
@@ -86,7 +127,12 @@ export interface BandTracker {
  * and a band Divar removed is re-attached.
  */
 export function createBandTracker(o: BandTrackerOptions): BandTracker {
-  const place = o.place ?? ((card: Element, host: Element) => card.append(host));
+  const place =
+    o.place ??
+    ((card: Element, host: Element) => {
+      card.append(host);
+      if (host instanceof HTMLElement) matchCardSurface(card, host);
+    });
   const bands = new Map<string, BandHandle>();
   return {
     sync(root) {

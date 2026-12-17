@@ -5,7 +5,7 @@ import { createDetailPlacement } from '@/src/divar/anchors';
 import { shadowUiAnchor, syncAnchor, trackAnchor } from '@/src/divar/anchorTracker';
 import { readReleaseVersion, type DivarDependency } from '@/src/divar/brokenState';
 import { fetchPauseItem } from '@/src/divar/fetchPause';
-import { createBandTracker, scrollParent, trackBands, watchForNoListings, type BandHandle } from '@/src/divar/listCards';
+import { createBandTracker, matchCardSurface, scrollParent, trackBands, watchForNoListings, type BandHandle } from '@/src/divar/listCards';
 import { detectPage, samePage, type PageKind } from '@/src/divar/pages';
 import { fetchFailed, sendMessage, writeFailed } from '@/src/messages';
 import { outboxItem } from '@/src/sheet/outbox';
@@ -207,7 +207,10 @@ function mountListBands(ctx: ContentScriptContext): () => void {
     }).then((ui) => {
       if (destroyed) return;
       ui.mount();
-      const stopTheme = followDivarTheme(ui.shadowHost);
+      // A theme switch recolours Divar's card: re-match the band's surface to it.
+      const stopTheme = followDivarTheme(ui.shadowHost, () =>
+        requestAnimationFrame(() => host.parentElement && matchCardSurface(host.parentElement, host)),
+      );
       cleanup = () => {
         stopTheme();
         ui.remove();

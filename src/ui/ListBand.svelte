@@ -159,11 +159,17 @@
     grid-template-columns: 1fr auto;
     gap: 4px 10px;
     align-items: center;
-    margin-block-start: 10px;
+    /* The --al-band-* properties are set on the host by matchCardSurface when the
+       card is see-through (Divar's map slider): the band then carries the card's
+       surface itself. On ordinary cards it stays transparent on the card. */
+    margin-block-start: var(--al-band-gap, 10px);
     padding-block-start: 8px;
-    padding-inline: 12px;
+    padding-inline: var(--al-band-pad, 12px);
     padding-block-end: 8px;
     border-block-start: 1px dashed var(--al-line);
+    background: var(--al-band-bg, transparent);
+    border-end-start-radius: var(--al-band-radius, 0);
+    border-end-end-radius: var(--al-band-radius, 0);
     color: var(--al-ink);
     cursor: default;
   }
