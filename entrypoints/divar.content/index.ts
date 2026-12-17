@@ -50,6 +50,20 @@ export default defineContentScript({
       else cleanup();
     };
 
+    // Once the extension reloads or updates, this script is orphaned: `browser.runtime`
+    // is gone and every storage call throws. Tear the UI down so nothing touches it.
+    ctx.onInvalidated(() => {
+      generation++;
+      try {
+        stop?.();
+      } catch {
+        // Unwatching storage can itself throw in an orphaned context.
+      }
+      stop = null;
+    });
+    // `ctx.isValid` is what notices the orphaning; this no-op poll checks it each second.
+    ctx.setInterval(() => {}, 1000);
+
     // WXT fires this from the Navigation API's `navigate` event, before `location`
     // changes: route on the event's URL, never on `location`.
     ctx.addEventListener(window, 'wxt:locationchange', (e) => void route(e.newUrl.pathname));
