@@ -5,7 +5,7 @@
 ## ۱. یک کپی از شیت الگو بسازید
 
 1. این لینک را باز کنید و **Make a copy** را بزنید:
-   **TEMPLATE_COPY_LINK** <!-- TODO(maintainer): the template's /copy link (build ticket 06, human checklist step 5) -->
+   **[ساختن کپی از شیت الگو](https://docs.google.com/spreadsheets/d/1Ul_sLVXWgpGFmM1V8h787961i8bx2dpDs-eASvuxdK4/copy)**
 2. اسکریپت آلونک همراه شیت کپی می‌شود. برای اطمینان: در شیت تازه از منوی **Extensions > Apps Script** باید فایلی به نام `Code.gs` ببینید که با `// Alonak Tracking sheet script` شروع می‌شود. اگر نبود، بخش «[به‌روزرسانی اسکریپت](#update-the-script)» را دنبال کنید تا آن را بچسبانید.
 
 ## ۲. راه‌اندازی را اجرا کنید
@@ -64,4 +64,4 @@
   دوباره زدنش بی‌خطر است؛ قاعده‌ها و نمودارهای قبلی خودش را جایگزین می‌کند. داده‌ها دست نمی‌خورند.
 - زبانهٔ مخفی `_meta`: در هر ردیف کلید در ستون A و مقدار در ستون B، به ترتیب `META_KEYS` در `src/shared/sheetSchema.ts` (`schemaVersion`، `leaseTermMonths`، `dollarRateNow`، `dollarRate6m`، `dollarRate12m`، `depositCommissionRate`، `rentCommissionRate`، `vatRate`، `lastRecomputeAt`). نرخ‌ها کسری‌اند (۰٫۰۰۵ = ۰٫۵٪). فقط اسکریپت در آن می‌نویسد.
 - زبانهٔ **خلاصه**: فقط فرمول، بدون ردیف‌های حذف‌شده؛ فرض‌ها با `VLOOKUP("dollarRateNow", _meta!A:B, 2, FALSE)`. افزونه هرگز در آن نمی‌نویسد؛ فقط منوی «قالب‌بندی شیت» آن را می‌سازد.
-- لینک `/copy` شیت الگو را بالای همین راهنما بگذارید.
+- لینک `/copy` شیت الگو بالای همین راهنما است. اگر شیت الگوی تازه‌ای ساختید، آن لینک را عوض کنید. در شیت الگو **راه‌اندازی** را اجرا نکنید و آن را Deploy نکنید؛ هر کاربر این دو را روی کپی خودش انجام می‌دهد.

@@ -66,7 +66,7 @@ Every figure on Divar updates when you save. If a sheet is connected, its cost c
 
 You only need this if you want to save Listings. It takes about ten minutes, once. The full guide is in Persian: [docs/setup-guide.md](docs/setup-guide.md). The short version:
 
-1. **Copy the template sheet.** Open the template's link and click **Make a copy**. The Alonak script is copied with it. To check, open **Extensions > Apps Script** in your copy: there should be a `Code.gs` file starting with `// Alonak Tracking sheet script`. If it is missing, paste it in as described in [Update the script](#update-the-sheet-script).
+1. **Copy the template sheet.** Open [this link](https://docs.google.com/spreadsheets/d/1Ul_sLVXWgpGFmM1V8h787961i8bx2dpDs-eASvuxdK4/copy) and click **Make a copy**. The Alonak script is copied with it. To check, open **Extensions > Apps Script** in your copy: there should be a `Code.gs` file starting with `// Alonak Tracking sheet script`. If it is missing, paste it in as described in [Update the script](#update-the-sheet-script).
 2. **Run setup.** Reload the sheet. An **آلونک** menu appears. Click **آلونک > راه‌اندازی** (Setup).
    - The first time, Google asks for permission. Pick your account. On the "Google hasn't verified this app" screen, click **Advanced**, then **Go to … (unsafe)**, then **Allow**. The script is yours, so Google has not reviewed it. It only touches this sheet, and it sends data nowhere except back to your extension.
    - Run **راه‌اندازی** again if the first run only asked for permission. A dialog shows a **secret**. Copy it.

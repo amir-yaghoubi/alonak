@@ -16,11 +16,11 @@ Record the run (date, commit, results, any spec §13 unknowns it answered) as a 
 
 ### Links to check before sharing
 
-The two URLs below are set; `TEMPLATE_COPY_LINK` is still a placeholder. Fix any that is wrong, then rebuild.
+All three are set. Fix any that is wrong, then rebuild.
 
 - [ ] `SETUP_GUIDE_URL` in `src/sheet/connection.ts` points at the setup guide on GitHub (`amir-yaghoubi/alonak`); confirm it opens. `SCRIPT_UPDATE_URL` is built from it, so check that the `#update-the-script` anchor exists in the published guide.
 - [ ] `DEFAULT_UPDATE_URL` in `src/divar/diagnostics.ts` points at the GitHub Releases page; confirm it opens.
-- [ ] `TEMPLATE_COPY_LINK` in `docs/setup-guide.md`: the template sheet's `/copy` link.
+- [ ] The template link at the top of `docs/setup-guide.md` (and in both READMEs) opens **Make a copy**, and the template has no data rows and no secret (`راه‌اندازی` never run on it).
 
 ## 1. `pnpm check:divar`
 
