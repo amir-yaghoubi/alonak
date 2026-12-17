@@ -16,6 +16,34 @@
 
 همهٔ مبلغ‌ها به «تومانِ امروز» هستند. تعریف اصطلاح‌ها در [CONTEXT.md](CONTEXT.md) (به انگلیسی) آمده است.
 
+## تصویرها
+
+در صفحهٔ فهرست زیر هر آگهی اجاره یک نوار می‌آید (تم روشن و تیره). در صفحهٔ آگهی، پنلی زیر قیمت‌ها نشان داده می‌شود؛ برای آگهی قابل تبدیل جدول مقایسهٔ ودیعه و اجاره هم دارد. صفحهٔ تنظیمات، تنظیمات هزینه و اتصال به شیت را نگه می‌دارد. در شیت پیگیری هر آگهی ذخیره‌شده یک ردیف با ستون‌های هزینه است (آگهی‌های حذف‌شده می‌مانند، خاکستری و خط‌خورده)، و زبانهٔ «خلاصه» ارزان‌ترین آگهی‌ها، آمار هر محله، فرض‌های هزینه و نمودارها را جمع می‌کند.
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/divar-list-light.png" alt="صفحهٔ فهرست با نوارهای آلونک، تم روشن" width="49%">
+  <img src="docs/screenshots/divar-list-dark.png" alt="صفحهٔ فهرست، تم تیره" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/divar-detail-light.png" alt="پنل آلونک در صفحهٔ آگهی" width="32%">
+  <img src="docs/screenshots/divar-convertible-light.png" alt="پنل آگهی قابل تبدیل" width="32%">
+  <img src="docs/screenshots/divar-convertible-dark.png" alt="پنل آگهی قابل تبدیل، تم تیره" width="32%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings-light.png" alt="صفحهٔ تنظیمات، تم روشن" width="40%">
+  <img src="docs/screenshots/settings-dark.png" alt="صفحهٔ تنظیمات، تم تیره" width="40%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/sheet-listings.png" alt="شیت پیگیری: زبانهٔ آگهی‌ها" width="98%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/sheet-summary.png" alt="شیت پیگیری: زبانهٔ خلاصه" width="98%">
+</p>
+
+<div dir="rtl">
+
 ## نصب (برای کاربر)
 
 آلونک در Chrome Web Store نیست و از فایل zip نصب می‌شود:

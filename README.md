@@ -14,6 +14,30 @@ Alonak is a Chrome extension for [Divar](https://divar.ir) rental-apartment list
 
 All of these figures are in *Today's toman*. The terms are defined in [CONTEXT.md](CONTEXT.md).
 
+## Screenshots
+
+List pages get a band under every rental card (light and dark themes). Detail pages get a panel under the price rows; for a Convertible listing it adds the deposit/rent comparison table. The settings page holds the Cost settings and the sheet connection. In the Tracking sheet, each Saved listing is one row with its cost columns (Removed listings stay, greyed out and struck through), and the Summary tab collects the cheapest listings, per-neighbourhood figures, the cost assumptions and charts.
+
+<p align="center">
+  <img src="docs/screenshots/divar-list-light.png" alt="List page with Alonak bands, light theme" width="49%">
+  <img src="docs/screenshots/divar-list-dark.png" alt="List page, dark theme" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/divar-detail-light.png" alt="Detail page panel for a fixed-split listing" width="32%">
+  <img src="docs/screenshots/divar-convertible-light.png" alt="Detail page panel for a Convertible listing" width="32%">
+  <img src="docs/screenshots/divar-convertible-dark.png" alt="Convertible listing panel, dark theme" width="32%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings-light.png" alt="Settings page, light theme" width="40%">
+  <img src="docs/screenshots/settings-dark.png" alt="Settings page, dark theme" width="40%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/sheet-listings.png" alt="Tracking sheet: the listings tab" width="98%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/sheet-summary.png" alt="Tracking sheet: the Summary tab" width="98%">
+</p>
+
 ## Install (for users)
 
 Alonak is not on the Chrome Web Store. You install it from a zip file:
